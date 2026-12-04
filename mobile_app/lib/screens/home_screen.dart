@@ -70,7 +70,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gram Complaint'),
+        title: const Text('Gram Complaint App'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
           child: ColoredBox(
@@ -147,6 +147,43 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => AgentPortalScreen(
                       uri: AppConfig.agentDashboardUri,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _accessCard(
+              context: context,
+              icon: Icons.account_balance_outlined,
+              title: 'Nodal Officer dashboard',
+              description:
+                  'Open the Nodal Officer dashboard inside the app.',
+              buttonText: 'Open Nodal Officer dashboard',
+              outlined: true,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AgentPortalScreen(
+                      uri: AppConfig.nodalDashboardUri,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _accessCard(
+              context: context,
+              icon: Icons.business_center_outlined,
+              title: 'CEO dashboard',
+              description: 'Open the CEO dashboard inside the app.',
+              buttonText: 'Open CEO dashboard',
+              outlined: true,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AgentPortalScreen(
+                      uri: AppConfig.ceoDashboardUri,
                     ),
                   ),
                 );

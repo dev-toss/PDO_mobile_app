@@ -25,20 +25,32 @@ flutter pub get
 flutter run
 ```
 
-The app has full-screen WebView entries for both the agent portal and agent
-dashboard. They open
+For live Flutter UI changes on the connected phone, open this workspace in VS
+Code, select the phone from the device picker, then press **F5** and choose
+**PDO CRM (hot reload)**. Saving Dart files applies hot reload to the running
+debug app; no repeated APK build or install is needed. Hot reload applies to
+Dart changes. Native Android changes still require a rebuild, and changes to
+the hosted CRM HTML should be deployed to the web server and reloaded in the
+WebView.
+
+The app has full-screen WebView entries for the agent portal, agent dashboard,
+Nodal Officer dashboard, and CEO dashboard. They open
 `http://192.168.1.252:8080/pdocrm/agent.html?username=9520669947` and
-`http://192.168.1.252:8080/pdocrm/agentdashboard.html?username=9520669947`
-by default. The `username` parameter is the agent ID used by both pages.
-Override the agent ID or URLs for a build with:
+`http://192.168.1.252:8080/pdocrm/agentdashboard.html?username=9520669947` and
+`http://192.168.1.252:8080/pdocrm/index.html?username=9520669947` and
+`http://192.168.1.252:8080/pdocrm/ceodashboard.html?username=9520669947` by
+default. The `username` parameter is the configured ID used by all four pages.
+Override the ID or URLs for a build with:
 
 ```powershell
 flutter run --dart-define=AGENT_ID=your-agent-id
 ```
 
-To change the URLs, use `--dart-define=AGENT_WEB_URL=...` and
-`--dart-define=AGENT_DASHBOARD_WEB_URL=...`. The Android app permits cleartext
-traffic only to `192.168.1.252` for the LAN-hosted pages. Use HTTPS for other
+To change the URLs, use `--dart-define=AGENT_WEB_URL=...`,
+`--dart-define=AGENT_DASHBOARD_WEB_URL=...`, and
+`--dart-define=NODAL_DASHBOARD_WEB_URL=...`,
+`--dart-define=CEO_DASHBOARD_WEB_URL=...`. The Android app permits cleartext
+traffic only to `192.168.1.252` for these LAN-hosted pages. Use HTTPS for other
 hosts. Do not put credentials or access tokens in the URL; authentication
 should be provided by the CRM's secure sign-in flow.
 

@@ -20,6 +20,28 @@ void main() {
     );
   });
 
+  test('opens the nodal dashboard with the configured agent ID', () {
+    expect(
+      AppConfig.nodalDashboardUri?.queryParameters['username'],
+      '9520669947',
+    );
+    expect(
+      AppConfig.nodalDashboardUri?.path,
+      '/pdocrm/index.html',
+    );
+  });
+
+  test('opens the CEO dashboard with the configured agent ID', () {
+    expect(
+      AppConfig.ceoDashboardUri?.queryParameters['username'],
+      '9520669947',
+    );
+    expect(
+      AppConfig.ceoDashboardUri?.path,
+      '/pdocrm/ceodashboard.html',
+    );
+  });
+
   testWidgets('shows citizen and agent entry points', (tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
@@ -31,6 +53,13 @@ void main() {
     expect(find.text('Start citizen demo'), findsOneWidget);
     expect(find.text('Open agent portal'), findsOneWidget);
     expect(find.text('Open agent dashboard'), findsOneWidget);
+    expect(find.text('Open Nodal Officer dashboard'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Open CEO dashboard'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Open CEO dashboard'), findsOneWidget);
   });
 
   testWidgets('completes a dummy citizen complaint flow', (tester) async {

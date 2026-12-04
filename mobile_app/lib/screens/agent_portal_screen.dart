@@ -4,6 +4,54 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../app_config.dart';
 
+const _datePlaceholderScript = r'''
+(function () {
+  var styleId = 'pdo-date-placeholder-style';
+  if (!document.getElementById(styleId)) {
+    var style = document.createElement('style');
+    style.id = styleId;
+    style.textContent =
+        '.pdo-date-field-wrap{position:relative;display:block;width:100%;min-width:0}' +
+        '.pdo-date-field-wrap>input[type=date]{width:100%;box-sizing:border-box}' +
+        '.pdo-date-placeholder{position:absolute;top:50%;transform:translateY(-50%);' +
+        'pointer-events:none;white-space:nowrap;color:#737373;font:inherit;z-index:1}' +
+        '.pdo-date-placeholder[hidden]{display:none!important}';
+    document.head.appendChild(style);
+  }
+
+  function syncPlaceholders() {
+    document.querySelectorAll('input[type="date"]').forEach(function (input) {
+      var wrapper = input.parentElement;
+      if (!wrapper || !wrapper.classList.contains('pdo-date-field-wrap')) {
+        wrapper = document.createElement('span');
+        wrapper.className = 'pdo-date-field-wrap';
+        input.parentNode.insertBefore(wrapper, input);
+        wrapper.appendChild(input);
+
+        var placeholder = document.createElement('span');
+        placeholder.className = 'pdo-date-placeholder';
+        placeholder.textContent = input.getAttribute('placeholder') || 'Select date';
+        placeholder.style.left = getComputedStyle(input).paddingLeft;
+        placeholder.style.fontSize = getComputedStyle(input).fontSize;
+        wrapper.appendChild(placeholder);
+      }
+
+      var label = wrapper.querySelector('.pdo-date-placeholder');
+      if (label) {
+        label.hidden = input.value !== '';
+      }
+    });
+  }
+
+  syncPlaceholders();
+  document.addEventListener('input', syncPlaceholders, true);
+  document.addEventListener('change', syncPlaceholders, true);
+  document.addEventListener('click', function () {
+    window.setTimeout(syncPlaceholders, 0);
+  }, true);
+})();
+''';
+
 class AgentPortalScreen extends StatefulWidget {
   const AgentPortalScreen({super.key, this.uri});
 
@@ -22,7 +70,7 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
   @override
   void initState() {
     super.initState();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _uri = widget.uri ?? AppConfig.agentUri;
     final uri = _uri;
     if (uri != null) {
@@ -50,7 +98,26 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
               });
             }
           },
-          onPageFinished: (_) {
+          onPageFinished: (url) async {
+            final pageUri = Uri.tryParse(url);
+            if (pageUri?.scheme == uri.scheme &&
+                pageUri?.host == uri.host &&
+                pageUri?.port == uri.port) {
+              try {
+                await _controller.runJavaScript(_datePlaceholderScript);
+              } catch (error, stackTrace) {
+                FlutterError.reportError(
+                  FlutterErrorDetails(
+                    exception: error,
+                    stack: stackTrace,
+                    library: 'agent portal WebView',
+                    context: ErrorDescription(
+                      'while adding date filter placeholders',
+                    ),
+                  ),
+                );
+              }
+            }
             if (mounted) {
               setState(() => _isLoading = false);
             }
@@ -110,47 +177,59 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
   @override
   Widget build(BuildContext context) {
     final uri = _uri;
-    return Scaffold(
-      body: uri == null
-          ? const _PortalMessage(
-              icon: Icons.link_off,
-              title: 'Agent URL is invalid',
-              message:
-                  'Set AGENT_WEB_URL to an HTTPS address or the configured '
-                  'agent server address, then restart the app.',
-            )
-          : _errorMessage != null
-          ? _PortalMessage(
-              icon: Icons.cloud_off,
-              title: 'Unable to open agent page',
-              message: _errorMessage!,
-              onRetry: _retry,
-            )
-          : Stack(
-              children: [
-                WebViewWidget(controller: _controller),
-                if (_isLoading)
-                  const Align(
-                    alignment: Alignment.topCenter,
-                    child: LinearProgressIndicator(),
-                  ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Material(
-                    color: Theme.of(context).colorScheme.surface.withValues(
-                      alpha: 0.8,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: theme.colorScheme.primary,
+        statusBarIconBrightness: isDark ? Brightness.dark : Brightness.light,
+        statusBarBrightness: isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: theme.colorScheme.primary,
+        body: SafeArea(
+          top: true,
+          bottom: false,
+          child: uri == null
+              ? const _PortalMessage(
+                  icon: Icons.link_off,
+                  title: 'Agent URL is invalid',
+                  message:
+                      'Set AGENT_WEB_URL to an HTTPS address or the configured '
+                      'agent server address, then restart the app.',
+                )
+              : _errorMessage != null
+              ? _PortalMessage(
+                  icon: Icons.cloud_off,
+                  title: 'Unable to open agent page',
+                  message: _errorMessage!,
+                  onRetry: _retry,
+                )
+              : Stack(
+                  children: [
+                    WebViewWidget(controller: _controller),
+                    if (_isLoading)
+                      const Align(
+                        alignment: Alignment.topCenter,
+                        child: LinearProgressIndicator(),
+                      ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Material(
+                        color: theme.colorScheme.surface.withValues(alpha: 0.8),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          onPressed: _retry,
+                          tooltip: 'Reload agent page',
+                          icon: const Icon(Icons.refresh),
+                        ),
+                      ),
                     ),
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      onPressed: _retry,
-                      tooltip: 'Reload agent page',
-                      icon: const Icon(Icons.refresh),
-                    ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+        ),
+      ),
     );
   }
 }
