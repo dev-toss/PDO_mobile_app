@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>KARNATAKA PDO CRM — SLA Master</title>
+
+        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+        <style>
+            :root{
+                --secondary:#1867ef;
+                --success:#10b981;
+                --warning:#f59e0b;
+                --error:#ef4444;
+                --header-blue:rgb(25,118,210);
+                --card-bg:rgba(255,255,255,0.95);
+                --text-muted:#6b7280;
+            }
+            *{
+                box-sizing:border-box;
+            }
+            body{
+                margin:0;
+                font-family:"Segoe UI",Roboto,Arial,sans-serif;
+                background:linear-gradient(135deg,#fdfbf7 0%,#f7f6f4 100%);
+                color:#222;
+                min-height:100vh;
+            }
+            .page-wrap{
+                max-width:1200px;
+                margin:0 auto;
+                padding:32px 24px 60px;
+            }
+            .page-title{
+                text-align:center;
+                font-weight:800;
+                font-size:1.5rem;
+                margin:0 0 6px;
+                background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+                -webkit-background-clip:text;
+                -webkit-text-fill-color:transparent;
+                background-clip:text;
+            }
+            .page-subtitle{
+                text-align:center;
+                color:var(--text-muted);
+                font-size:.9rem;
+                margin:0 0 28px;
+            }
+            .sla-grid{
+                display:grid;
+                grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));
+                gap:18px;
+                margin-top:28px;
+            }
+            .sla-card{
+                background:var(--card-bg);
+                border:1px solid #e5e7eb;
+                border-radius:14px;
+                padding:20px;
+                display:flex;
+                flex-direction:column;
+                gap:12px;
+                position:relative;
+            }
+            .sla-step{
+                position:absolute;
+                top:16px;
+                right:18px;
+                width:26px;
+                height:26px;
+                border-radius:50%;
+                background:var(--header-blue);
+                color:#fff;
+                font-size:.78rem;
+                font-weight:800;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+            }
+            .role-badge{
+                display:inline-flex;
+                align-items:center;
+                gap:6px;
+                width:fit-content;
+                background:rgba(24,103,239,0.1);
+                color:var(--secondary);
+                font-size:.72rem;
+                font-weight:700;
+                text-transform:uppercase;
+                letter-spacing:.03em;
+                padding:4px 10px;
+                border-radius:999px;
+            }
+            .sla-title{
+                font-size:1.02rem;
+                font-weight:700;
+                margin:0;
+                padding-right:30px;
+            }
+            .sla-desc{
+                font-size:.85rem;
+                color:var(--text-muted);
+                line-height:1.45;
+                margin:0;
+            }
+            .sla-footer{
+                display:flex;
+                align-items:center;
+                justify-content:space-between;
+                margin-top:auto;
+                padding-top:10px;
+                border-top:1px solid #f0f1f3;
+            }
+            .days-badge{
+                display:flex;
+                align-items:baseline;
+                gap:5px;
+            }
+            .days-badge .num{
+                font-size:1.5rem;
+                font-weight:800;
+                color:#111827;
+            }
+            .days-badge .unit{
+                font-size:.78rem;
+                color:var(--text-muted);
+                font-weight:600;
+            }
+            .card-actions{
+                display:flex;
+                gap:8px;
+            }
+            .btn-edit, .btn-history{
+                border:none;
+                border-radius:6px;
+                padding:7px 13px;
+                font-size:.78rem;
+                font-weight:700;
+                cursor:pointer;
+            }
+            .btn-edit{
+                background:rgba(24,103,239,0.1);
+                color:var(--secondary);
+            }
+            .btn-history{
+                background:rgba(107,114,128,0.1);
+                color:#374151;
+            }
+            .btn-edit:hover, .btn-history:hover{
+                opacity:.85;
+            }
+            .loading-bar{
+                height:3px;
+                width:100%;
+                background:#e2e8f0;
+                overflow:hidden;
+                border-radius:2px;
+                margin-bottom:16px;
+                display:none;
+            }
+            .loading-bar.active{
+                display:block;
+            }
+            .loading-bar span{
+                display:block;
+                height:100%;
+                width:40%;
+                background:var(--secondary);
+                animation:loadbar 1s infinite linear;
+            }
+            @keyframes loadbar{
+                0%{
+                    margin-left:-40%;
+                }
+                100%{
+                    margin-left:100%;
+                }
+            }
+            .empty-state{
+                text-align:center;
+                padding:70px 20px;
+                color:var(--text-muted);
+                font-size:1.05rem;
+            }
+            .modal-overlay{
+                position:fixed;
+                inset:0;
+                background:rgba(0,0,0,0.5);
+                display:none;
+                align-items:center;
+                justify-content:center;
+                z-index:1000;
+                padding:16px;
+            }
+            .modal-overlay.open{
+                display:flex;
+            }
+            .modal-box{
+                background:#fff;
+                border-radius:12px;
+                width:100%;
+                max-width:460px;
+                max-height:90vh;
+                overflow-y:auto;
+                box-shadow:0 20px 60px rgba(0,0,0,0.3);
+            }
+            .modal-box.wide{
+                max-width:650px;
+            }
+            .modal-header{
+                padding:16px 20px;
+                border-bottom:1px solid #e5e7eb;
+                font-weight:700;
+                font-size:1.02rem;
+            }
+            .modal-body{
+                padding:20px;
+                display:flex;
+                flex-direction:column;
+                gap:14px;
+            }
+            .modal-desc{
+                font-size:.85rem;
+                color:var(--text-muted);
+                background:#f8fafc;
+                border:1px solid #eef0f3;
+                border-radius:8px;
+                padding:10px 12px;
+                line-height:1.4;
+            }
+            .field{
+                display:flex;
+                flex-direction:column;
+                gap:4px;
+            }
+            .field label{
+                font-size:.75rem;
+                font-weight:700;
+                color:var(--text-muted);
+            }
+            .field input{
+                padding:9px 10px;
+                border:1px solid #cbd5e1;
+                border-radius:8px;
+                font-size:.9rem;
+                outline:none;
+            }
+            .field input:focus{
+                border-color:var(--secondary);
+            }
+            .modal-footer{
+                padding:14px 20px;
+                border-top:1px solid #e5e7eb;
+                display:flex;
+                justify-content:flex-end;
+                gap:10px;
+            }
+            .btn{
+                border:none;
+                cursor:pointer;
+                border-radius:8px;
+                padding:9px 16px;
+                font-size:.85rem;
+                font-weight:600;
+            }
+            .btn-primary{
+                background:var(--secondary);
+                color:#fff;
+            }
+            .btn-outline{
+                background:#fff;
+                color:#334155;
+                border:1px solid #cbd5e1;
+            }
+
+            table.data-table{
+                border-collapse:separate;
+                border-spacing:0 8px;
+                width:100%;
+            }
+            table.data-table thead th{
+                background:var(--header-blue);
+                color:#fff;
+                font-weight:700;
+                font-size:.78rem;
+                text-align:left;
+                padding:11px 14px;
+                white-space:nowrap;
+            }
+            table.data-table thead th:first-child{
+                border-top-left-radius:8px;
+                border-bottom-left-radius:8px;
+            }
+            table.data-table thead th:last-child{
+                border-top-right-radius:8px;
+                border-bottom-right-radius:8px;
+            }
+            table.data-table tbody td{
+                background:#f2f6fa;
+                padding:10px 14px;
+                font-size:.83rem;
+                white-space:nowrap;
+            }
+            table.data-table tbody td:first-child{
+                border-top-left-radius:8px;
+                border-bottom-left-radius:8px;
+            }
+            table.data-table tbody td:last-child{
+                border-top-right-radius:8px;
+                border-bottom-right-radius:8px;
+            }
+        </style>
+    </head>
+    <body>
+
+        <div class="page-wrap">
+            <h1 class="page-title">SLA Master</h1>
+
+            <div class="loading-bar" id="loadingBar"><span></span></div>
+
+            <div class="sla-grid" id="slaGrid"></div>
+            <div class="empty-state" id="emptyState" style="display:none;">No SLA data to display</div>
+        </div>
+
+        <div class="modal-overlay" id="editModalOverlay">
+            <div class="modal-box">
+                <div class="modal-header">Edit SLA</div>
+                <div class="modal-body">
+                    <div class="modal-desc" id="editDesc"></div>
+                    <div class="field">
+                        <label>Number of days</label>
+                        <input type="number" id="eDays" min="1" placeholder="e.g. 5" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="btnCancelEdit">CANCEL</button>
+                    <button class="btn btn-primary" id="btnSaveEdit">SAVE</button>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="modal-overlay" id="historyModalOverlay">
+            <div class="modal-box wide">
+                <div class="modal-header" id="historyModalTitle">Change History</div>
+                <div class="modal-body">
+                    <table class="data-table" id="historyTable">
+                        <thead><tr id="historyTableHeadRow"></tr></thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                    <div class="empty-state" id="historyEmptyState" style="display:none;">No history found</div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="btnCloseHistory">CLOSE</button>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            $(function () {
+
+                var API_URL = "sla-master";
+                var USERNAME = new URLSearchParams(window.location.search).get("username") || "";
+
+
+                var SLA_META = {
+                    "PDO_ASSIGN_PENDING": {
+                        title: "Assign PDO",
+                        role: "Nodal Officer",
+                        desc: "Time given to the Nodal Officer to assign a PDO to a newly raised ticket."
+                    },
+                    "PDO_ACCEPTANCE_PENDING": {
+                        title: "Accept Ticket",
+                        role: "PDO Officer",
+                        desc: "Time given to the PDO to accept a ticket that has been assigned to them by the Nodal Officer."
+                    },
+                    "PDO_RESOLUTION_PENDING": {
+                        title: "Resolve Ticket",
+                        role: "PDO Officer",
+                        desc: "Time given to the PDO to complete and update the work on an accepted ticket."
+                    },
+                    "NODAL_OFFICER_VERIFICATION_PENDING": {
+                        title: "Assign EO",
+                        role: "Nodal Officer",
+                        desc: "Time given to the Nodal Officer to verify the PDO's work and assign an EO for review."
+                    },
+                    "EO_REVIEW_PENDING": {
+                        title: "EO Review",
+                        role: "EO Officer",
+                        desc: "Time given to the EO to review the ticket."
+                    },
+                    "CEO_REVIEW_PENDING": {
+                        title: "CEO Review",
+                        role: "CEO",
+                        desc: "Time given to the CEO to review the ticket and update the final report."
+                    }
+                };
+
+                var ORDER = [
+                    "PDO_ASSIGN_PENDING",
+                    "PDO_ACCEPTANCE_PENDING",
+                    "PDO_RESOLUTION_PENDING",
+                    "NODAL_OFFICER_VERIFICATION_PENDING",
+                    "EO_REVIEW_PENDING",
+                    "CEO_REVIEW_PENDING"
+                ];
+
+                var slaRows = [];
+                var currentStatusId = null;
+
+                function callApi(payload) {
+                    return $.ajax({
+                        url: API_URL,
+                        type: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify(payload)
+                    });
+                }
+
+                function showLoading(state) {
+                    $("#loadingBar").toggleClass("active", state);
+                }
+
+                function metaFor(statusKey) {
+                    return SLA_META[statusKey] || {
+                        title: statusKey,
+                        role: "—",
+                        desc: ""
+                    };
+                }
+
+                function renderCards() {
+                    var $grid = $("#slaGrid").empty();
+
+                    if (!slaRows.length) {
+                        $("#emptyState").show();
+                        return;
+                    }
+                    $("#emptyState").hide();
+
+                    var sorted = slaRows.slice().sort(function (a, b) {
+                        return ORDER.indexOf(a["Status"]) - ORDER.indexOf(b["Status"]);
+                    });
+
+                    sorted.forEach(function (row, idx) {
+                        var m = metaFor(row["Status"]);
+                        var $card = $("<div></div>").addClass("sla-card");
+
+                        $card.append($("<div></div>").addClass("sla-step").text(idx + 1));
+                        $card.append($("<span></span>").addClass("role-badge").text(m.role));
+                        $card.append($("<h3></h3>").addClass("sla-title").text(m.title));
+                        $card.append($("<p></p>").addClass("sla-desc").text(m.desc));
+
+                        var $footer = $("<div></div>").addClass("sla-footer");
+
+                        var $days = $("<div></div>").addClass("days-badge");
+                        $days.append($("<span></span>").addClass("num").text(row["Days"] != null && row["Days"] !== "" ? row["Days"] : "—"));
+                        $days.append($("<span></span>").addClass("unit").text("day(s)"));
+                        $footer.append($days);
+
+                        var $actions = $("<div></div>").addClass("card-actions");
+                        var $editBtn = $("<button></button>").addClass("btn-edit").text("Edit")
+                                .on("click", (function (r, meta) {
+                                    return function () {
+                                        openEditModal(r, meta);
+                                    };
+                                })(row, m));
+                        var $histBtn = $("<button></button>").addClass("btn-history").text("History")
+                                .on("click", (function (r, meta) {
+                                    return function () {
+                                        openHistoryModal(r, meta);
+                                    };
+                                })(row, m));
+                        $actions.append($editBtn).append($histBtn);
+                        $footer.append($actions);
+
+                        $card.append($footer);
+                        $grid.append($card);
+                    });
+                }
+
+                function fetchData() {
+                    showLoading(true);
+                    callApi({action: "list"})
+                            .done(function (resp) {
+                                if (resp && resp.success && resp.result) {
+                                    var cols = resp.result.columns || [];
+                                    var rawRows = resp.result.rows || [];
+                                    slaRows = rawRows.map(function (r) {
+                                        var obj = {};
+                                        cols.forEach(function (c, i) {
+                                            obj[c] = r[i];
+                                        });
+                                        return obj;
+                                    });
+                                } else {
+                                    slaRows = [];
+                                }
+                                renderCards();
+                            })
+                            .fail(function () {
+                                slaRows = [];
+                                renderCards();
+                            })
+                            .always(function () {
+                                showLoading(false);
+                            });
+                }
+
+                function openEditModal(row, meta) {
+                    currentStatusId = row["Id"];
+                    $("#editDesc").text(meta.role + " — " + meta.desc);
+                    $("#eDays").val(row["Days"] || "");
+                    $("#editModalOverlay").addClass("open");
+                }
+
+                function closeEditModal() {
+                    $("#editModalOverlay").removeClass("open");
+                    currentStatusId = null;
+                }
+
+                $("#btnCancelEdit").on("click", closeEditModal);
+                $("#editModalOverlay").on("click", function (e) {
+                    if (e.target === this)
+                        closeEditModal();
+                });
+
+                $("#btnSaveEdit").on("click", function () {
+                    if (!currentStatusId) {
+                        alert("no status id found!");
+                        return;
+                    }
+                    var days = $("#eDays").val();
+                    if (!days || parseInt(days, 10) <= 0) {
+                        alert("Please enter a valid number of days");
+                        return;
+                    }
+
+                    callApi({
+                        action: "update",
+                        statusId: currentStatusId,
+                        days: days,
+                        username: USERNAME || "test"
+                    }).done(function (resp) {
+                        if (resp && resp.success) {
+                            alert("Updated successfully!");
+                            closeEditModal();
+                            fetchData();
+                        } else {
+                            alert((resp && resp.result) || "Failed to update");
+                        }
+                    }).fail(function () {
+                        alert("Failed to update");
+                    });
+                });
+
+                function openHistoryModal(row, meta) {
+                    $("#historyModalTitle").text("Change History — " + meta.title);
+                    $("#historyTableHeadRow").empty();
+                    $("#historyTableBody").empty();
+                    $("#historyEmptyState").hide();
+                    $("#historyTable").show();
+                    $("#historyModalOverlay").addClass("open");
+
+                    callApi({action: "history", statusId: row["Id"]})
+                            .done(function (resp) {
+                                if (resp && resp.success && resp.result && resp.result.rows && resp.result.rows.length) {
+                                    var cols = resp.result.columns || [];
+                                    var $head = $("#historyTableHeadRow");
+                                    var $body = $("#historyTableBody");
+                                    cols.forEach(function (c) {
+                                        $head.append($("<th></th>").text(c));
+                                    });
+                                    resp.result.rows.forEach(function (r) {
+                                        var $tr = $("<tr></tr>");
+                                        cols.forEach(function (c, i) {
+                                            var val = r[i];
+                                            $tr.append($("<td></td>").text(val != null && val !== "" ? val : "—"));
+                                        });
+                                        $body.append($tr);
+                                    });
+                                } else {
+                                    $("#historyTable").hide();
+                                    $("#historyEmptyState").text("No history found").show();
+                                }
+                            })
+                            .fail(function () {
+                                $("#historyTable").hide();
+                                $("#historyEmptyState").text("Failed to load history. Please try again.").show();
+                            });
+                }
+
+                $("#btnCloseHistory").on("click", function () {
+                    $("#historyModalOverlay").removeClass("open");
+                });
+                $("#historyModalOverlay").on("click", function (e) {
+                    if (e.target === this)
+                        $(this).removeClass("open");
+                });
+
+                fetchData();
+
+            });
+        </script>
+
+    </body>
+</html>

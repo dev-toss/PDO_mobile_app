@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>KARNATAKA PDO CRM</title>
+
+        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
+
+        <style>
+            :root{
+                --primary:#e38b8bff;
+                --secondary:#1867ef;
+                --success:#10b981;
+                --warning:#f59e0b;
+                --error:#ef4444;
+                --breach:#9333ea;
+                --pdo-color:#0ea5e9;
+                --nodal-color:#6366f1;
+                --header-blue:rgb(25,118,210);
+                --row-bg:#f2f6fa;
+                --card-bg:rgba(255,255,255,0.95);
+                --text-muted:#6b7280;
+            }
+            *{
+                box-sizing:border-box;
+            }
+            body{
+                margin:0;
+                font-family: "Segoe UI", Roboto, "Noto Sans Kannada", Arial, sans-serif;
+                background:linear-gradient(135deg,#fdfbf7 0%,#f7f6f4 100%);
+                color:#222;
+                min-height:100vh;
+            }
+            .page-wrap{
+                max-width:1500px;
+                margin:0 auto;
+                padding:32px 24px 60px;
+            }
+            .page-title{
+                text-align:center;
+                font-weight:800;
+                font-size:1.5rem;
+                margin:0 0 4px;
+                background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+                -webkit-background-clip:text;
+                -webkit-text-fill-color:transparent;
+                background-clip:text;
+            }
+            .ceo-user-badge{
+                text-align:center;
+                font-size:.8rem;
+                color:var(--text-muted);
+                margin-bottom:20px;
+                min-height:1.1em;
+            }
+            .stats-row{
+                display:grid;
+                grid-template-columns:repeat(8,1fr);
+                gap:16px;
+                margin-bottom:24px;
+            }
+            @media (max-width:1100px){
+                .stats-row{
+                    grid-template-columns:repeat(3,1fr);
+                }
+            }
+            @media (max-width:600px){
+                .stats-row{
+                    grid-template-columns:repeat(2,1fr);
+                }
+            }
+            .stat-card{
+                padding:14px 8px;
+                border-radius:14px;
+                text-align:center;
+                background:linear-gradient(180deg,rgba(0,0,0,0.03) 0%,rgba(255,255,255,0.6) 100%);
+                border:1px solid rgba(0,0,0,0.08);
+                transition:transform .25s ease, box-shadow .25s ease;
+                cursor:pointer;
+            }
+            .stat-card:hover{
+                transform:translateY(-6px);
+                box-shadow:0 10px 30px rgba(0,0,0,0.08);
+            }
+            .stat-card.total{
+                background:linear-gradient(180deg,rgba(24,103,239,0.08) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-card.pdo{
+                background:linear-gradient(180deg,rgba(14,165,233,0.1) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-card.nodal{
+                background:linear-gradient(180deg,rgba(99,102,241,0.1) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-card.eo{
+                background:linear-gradient(180deg,rgba(245,158,11,0.08) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-card.total-closed{
+                background:linear-gradient(180deg,rgba(16,185,129,0.1) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-card.closed-ceo{
+                background:linear-gradient(180deg,rgba(147,51,234,0.1) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-card.rejected{
+                background:linear-gradient(180deg,rgba(220,38,38,0.08) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-card.breach{
+                background:linear-gradient(180deg,rgba(147,51,234,0.08) 0%,rgba(255,255,255,0.6) 100%);
+            }
+            .stat-label{
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                gap:6px;
+                font-weight:600;
+                font-size:.82rem;
+                color:var(--text-muted);
+                margin-bottom:8px;
+                white-space:nowrap;
+            }
+            .stat-icon{
+                width:26px;
+                height:26px;
+                border-radius:50%;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                color:#fff;
+                font-size:13px;
+                flex-shrink:0;
+            }
+            .stat-card.total .stat-icon{
+                background:var(--secondary);
+            }
+            .stat-card.pdo .stat-icon{
+                background:var(--pdo-color);
+            }
+            .stat-card.nodal .stat-icon{
+                background:var(--nodal-color);
+            }
+            .stat-card.eo .stat-icon{
+                background:var(--warning);
+            }
+            .stat-card.total-closed .stat-icon{
+                background:var(--success);
+            }
+            .stat-card.closed-ceo .stat-icon{
+                background:#9333ea;
+            }
+            .stat-card.rejected .stat-icon{
+                background:var(--error);
+            }
+            .stat-card.breach .stat-icon{
+                background:var(--breach);
+            }
+            .stat-value{
+                font-weight:800;
+                font-size:1.5rem;
+                letter-spacing:-0.02em;
+            }
+            .stat-card.active-filter{
+                box-shadow:0 0 0 2px var(--secondary), 0 10px 30px rgba(0,0,0,0.08);
+                transform:translateY(-4px);
+            }
+            .panel{
+                background:var(--card-bg);
+                border:1px solid #e5e7eb;
+                border-radius:14px;
+                overflow:hidden;
+            }
+            .filters{
+                padding:20px;
+                background:linear-gradient(180deg,#e9eefc20 0%,#f3e8ff12 100%);
+                border-bottom:1px solid #e5e7eb;
+                display:flex;
+                flex-wrap:wrap;
+                align-items:flex-end;
+                gap:14px;
+            }
+            .field{
+                display:flex;
+                flex-direction:column;
+                gap:4px;
+                min-width:150px;
+            }
+            .field label{
+                font-size:.72rem;
+                font-weight:600;
+                color:var(--text-muted);
+            }
+            .field input, .field select{
+                padding:9px 10px;
+                border:1px solid #cbd5e1;
+                border-radius:8px;
+                font-size:.9rem;
+                outline:none;
+                background:#fff;
+            }
+            .field input:focus, .field select:focus{
+                border-color:var(--secondary);
+            }
+            .filters-actions{
+                margin-left:auto;
+                display:flex;
+                gap:10px;
+                align-items:center;
+            }
+            .btn{
+                border:none;
+                cursor:pointer;
+                border-radius:8px;
+                padding:10px 18px;
+                font-size:.85rem;
+                font-weight:600;
+                display:inline-flex;
+                align-items:center;
+                gap:6px;
+                transition:opacity .2s ease;
+            }
+            .btn:hover{
+                opacity:.9;
+            }
+            .btn:disabled{
+                opacity:.5;
+                cursor:not-allowed;
+            }
+            .btn-primary{
+                background:var(--secondary);
+                color:#fff;
+            }
+            .btn-outline{
+                background:#fff;
+                color:#334155;
+                border:1px solid #cbd5e1;
+            }
+            .btn-upload{
+                background:linear-gradient(135deg,#9333ea 0%,#6d28d9 100%);
+                color:#fff;
+            }
+            .btn-icon{
+                width:38px;
+                height:38px;
+                border-radius:50%;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                background:rgba(16,185,129,0.1);
+                color:var(--success);
+                border:none;
+                cursor:pointer;
+                font-size:16px;
+            }
+            .table-scroll{
+                overflow-x:auto;
+                padding:16px;
+            }
+            table.data-table{
+                border-collapse:separate;
+                border-spacing:0 10px;
+                width:100%;
+                min-width:900px;
+            }
+            table.data-table thead th{
+                background:var(--header-blue);
+                color:#fff;
+                font-weight:700;
+                font-size:.82rem;
+                text-align:left;
+                padding:14px 18px;
+                white-space:nowrap;
+                position:sticky;
+                top:0;
+                cursor:pointer;
+                user-select:none;
+            }
+            table.data-table thead th:first-child{
+                border-top-left-radius:8px;
+                border-bottom-left-radius:8px;
+            }
+            table.data-table thead th:last-child{
+                border-top-right-radius:8px;
+                border-bottom-right-radius:8px;
+            }
+            table.data-table thead th:hover{
+                background:#1559c9;
+            }
+            .sort-arrow{
+                display:inline-block;
+                margin-left:6px;
+                font-size:.7rem;
+                opacity:.85;
+            }
+            table.data-table tbody td{
+                background:var(--row-bg);
+                border-top:1px solid #fff;
+                border-bottom:1px solid #fff;
+                padding:13px 18px;
+                font-size:.87rem;
+                white-space:nowrap;
+            }
+            table.data-table tbody td:first-child{
+                border-top-left-radius:8px;
+                border-bottom-left-radius:8px;
+                border-left:1px solid #fff;
+            }
+            table.data-table tbody td:last-child{
+                border-top-right-radius:8px;
+                border-bottom-right-radius:8px;
+                border-right:1px solid #fff;
+            }
+            table.data-table tbody tr:hover td{
+                background:#e7eef7;
+            }
+            table.data-table tbody tr.row-breach td{
+                background:#fbeff8;
+            }
+            table.data-table tbody tr.row-breach td:first-child{
+                border-left:3px solid var(--breach);
+            }
+            .badge{
+                display:inline-flex;
+                align-items:center;
+                gap:5px;
+                padding:3px 10px;
+                border-radius:20px;
+                font-size:.76rem;
+                font-weight:700;
+                white-space:nowrap;
+            }
+            .badge.badge-pdo{
+                background:rgba(14,165,233,0.14);
+                color:#0369a1;
+            }
+            .badge.badge-nodal{
+                background:rgba(99,102,241,0.14);
+                color:#4338ca;
+            }
+            .badge.badge-eo{
+                background:rgba(245,158,11,0.14);
+                color:#b4780a;
+            }
+            .badge.badge-rejected{
+                background:rgba(220,38,38,0.14);
+                color:#dc2626;
+            }
+            .badge.badge-approved{
+                background:rgba(16,185,129,0.12);
+                color:#0a8b64;
+            }
+            .badge.badge-ceoclosed{
+                background:rgba(100,116,139,0.14);
+                color:#475569;
+            }
+            .link-btn{
+                background:none;
+                border:none;
+                padding:0;
+                margin:0;
+                color:var(--secondary);
+                font-weight:600;
+                cursor:pointer;
+                text-decoration:underline;
+                font-size:.85rem;
+            }
+            .empty-state{
+                text-align:center;
+                padding:70px 20px;
+                color:var(--text-muted);
+                font-size:1.05rem;
+            }
+            .loading-bar{
+                height:3px;
+                width:100%;
+                background:#e2e8f0;
+                overflow:hidden;
+                border-radius:2px;
+                margin-bottom:2px;
+                display:none;
+            }
+            .loading-bar.active{
+                display:block;
+            }
+            .loading-bar span{
+                display:block;
+                height:100%;
+                width:40%;
+                background:var(--secondary);
+                animation:loadbar 1s infinite linear;
+            }
+            @keyframes loadbar{
+                0%{
+                    margin-left:-40%;
+                }
+                100%{
+                    margin-left:100%;
+                }
+            }
+            .pagination{
+                display:flex;
+                align-items:center;
+                justify-content:flex-end;
+                gap:14px;
+                padding:10px 20px 18px;
+                font-size:.85rem;
+                color:#334155;
+            }
+            .pagination select{
+                padding:4px 6px;
+                border-radius:6px;
+                border:1px solid #cbd5e1;
+            }
+            .pagination button{
+                border:none;
+                background:#fff;
+                border:1px solid #cbd5e1;
+                border-radius:6px;
+                width:30px;
+                height:30px;
+                cursor:pointer;
+                font-size:.9rem;
+            }
+            .pagination button:disabled{
+                opacity:.4;
+                cursor:not-allowed;
+            }
+            .modal-overlay{
+                position:fixed;
+                inset:0;
+                background:rgba(0,0,0,0.5);
+                display:none;
+                align-items:center;
+                justify-content:center;
+                z-index:1000;
+                padding:16px;
+            }
+            .modal-overlay.open{
+                display:flex;
+            }
+            .modal-box{
+                background:#fff;
+                border-radius:12px;
+                width:100%;
+                max-width:700px;
+                max-height:90vh;
+                overflow-y:auto;
+                box-shadow:0 20px 60px rgba(0,0,0,0.3);
+            }
+            .modal-box.wide{
+                max-width:900px;
+            }
+            .modal-header{
+                padding:16px 20px;
+                border-bottom:1px solid #e5e7eb;
+                font-weight:700;
+                font-size:1.05rem;
+                display:flex;
+                align-items:center;
+                justify-content:space-between;
+                gap:10px;
+                flex-wrap:wrap;
+            }
+            .modal-header .ticket-chip{
+                font-size:.75rem;
+                font-weight:700;
+                color:var(--secondary);
+                background:rgba(24,103,239,0.1);
+                padding:4px 10px;
+                border-radius:20px;
+            }
+            .decided-badge{
+                font-size:.72rem;
+                font-weight:700;
+                padding:4px 10px;
+                border-radius:999px;
+                white-space:nowrap;
+            }
+            .decided-badge.closed{
+                color:#475569;
+                background:rgba(100,116,139,0.12);
+                border:1px solid #cbd5e1;
+            }
+            .modal-body{
+                padding:20px;
+                display:flex;
+                flex-direction:column;
+                gap:16px;
+            }
+            .modal-row{
+                display:flex;
+                gap:14px;
+                flex-wrap:wrap;
+            }
+            .modal-row .field{
+                flex:1;
+                min-width:160px;
+            }
+            .modal-footer{
+                padding:14px 20px;
+                border-top:1px solid #e5e7eb;
+                display:flex;
+                justify-content:flex-end;
+                gap:10px;
+            }
+            textarea{
+                width:100%;
+                padding:10px;
+                border:1px solid #cbd5e1;
+                border-radius:8px;
+                font-family:inherit;
+                font-size:.9rem;
+                resize:vertical;
+                min-height:80px;
+            }
+            input[readonly], textarea[readonly]{
+                background:#f3f4f6;
+            }
+            .review-block{
+                border:1px solid #e5e7eb;
+                border-radius:10px;
+                padding:14px;
+                display:flex;
+                flex-direction:column;
+                gap:10px;
+                background:#fafbfc;
+            }
+            .review-block-title{
+                font-size:.78rem;
+                font-weight:700;
+                color:var(--text-muted);
+                text-transform:uppercase;
+                letter-spacing:.03em;
+            }
+            .attachment-list{
+                display:flex;
+                flex-wrap:wrap;
+                gap:10px;
+            }
+            .attachment-chip{
+                display:inline-flex;
+                align-items:center;
+                gap:7px;
+                padding:8px 14px;
+                border-radius:20px;
+                background:#eff6ff;
+                border:1px solid #bfdbfe;
+                color:var(--secondary);
+                font-weight:600;
+                font-size:.83rem;
+                cursor:pointer;
+                transition:background .2s ease, transform .15s ease;
+            }
+            .attachment-chip:hover{
+                background:#dbeafe;
+                transform:translateY(-1px);
+            }
+            .attachment-chip .chip-icon{
+                font-size:.95rem;
+            }
+            .no-attachments{
+                font-size:.85rem;
+                color:var(--text-muted);
+            }
+            .file-input-wrap{
+                border:2px dashed #cbd5e1;
+                border-radius:10px;
+                padding:16px;
+                text-align:center;
+                background:#fafbfc;
+            }
+            .file-input-wrap input[type="file"]{
+                margin-top:8px;
+            }
+            .file-name-preview{
+                font-size:.8rem;
+                color:var(--text-muted);
+                margin-top:6px;
+            }
+            .ticket-cell{
+                display:inline-flex;
+                align-items:center;
+                gap:8px;
+            }
+            .dots-btn{
+                background:#f1f5f9;
+                border:1px solid transparent;
+                width:26px;
+                height:26px;
+                padding:0;
+                display:inline-flex;
+                align-items:center;
+                justify-content:center;
+                cursor:pointer;
+                font-size:1.3rem;
+                font-weight:700;
+                line-height:1;
+                color:#475569;
+                border-radius:50%;
+                transition:background .15s ease, color .15s ease, transform .15s ease;
+            }
+            .dots-btn:hover{
+                background:#e0e7ff;
+                color:var(--secondary);
+                transform:scale(1.08);
+            }
+            .dots-btn:active{
+                transform:scale(.95);
+            }
+            .ticket-id-text{
+                font-size:.87rem;
+                color:#222;
+            }
+            .ticket-menu{
+                position:absolute;
+                display:none;
+                flex-direction:column;
+                background:#fff;
+                border:1px solid #e5e7eb;
+                border-radius:12px;
+                box-shadow:0 16px 40px rgba(15,23,42,0.16), 0 2px 8px rgba(15,23,42,0.08);
+                min-width:190px;
+                z-index:1100;
+                overflow:hidden;
+                padding:6px;
+            }
+            .ticket-menu.open{
+                display:flex;
+            }
+            .ticket-menu-item{
+                background:#fff;
+                border:none;
+                text-align:left;
+                padding:10px 12px;
+                font-size:.86rem;
+                font-weight:600;
+                color:#334155;
+                cursor:pointer;
+                display:flex;
+                align-items:center;
+                gap:10px;
+                border-radius:8px;
+                transition:background .15s ease, color .15s ease;
+            }
+            .ticket-menu-item span{
+                display:inline-flex;
+                align-items:center;
+                justify-content:center;
+                width:22px;
+                height:22px;
+                border-radius:6px;
+                background:#f1f5f9;
+                font-size:.9rem;
+                flex-shrink:0;
+            }
+            .ticket-menu-item:hover{
+                background:#eff6ff;
+                color:var(--secondary);
+            }
+            .ticket-menu-item:hover span{
+                background:#dbeafe;
+            }
+            .multiselect{
+                position:relative;
+            }
+            .multiselect-btn{
+                display:flex;
+                align-items:center;
+                justify-content:space-between;
+                gap:8px;
+                padding:9px 10px;
+                border:1px solid #cbd5e1;
+                border-radius:8px;
+                background:#fff;
+                font-size:.9rem;
+                cursor:pointer;
+                min-width:170px;
+                color:#334155;
+            }
+            .multiselect-btn:hover{
+                border-color:var(--secondary);
+            }
+            .multiselect-btn .ms-caret{
+                font-size:.7rem;
+                color:var(--text-muted);
+                flex-shrink:0;
+            }
+            .multiselect-btn .ms-label{
+                overflow:hidden;
+                text-overflow:ellipsis;
+                white-space:nowrap;
+            }
+            .multiselect-panel{
+                position:absolute;
+                top:calc(100% + 6px);
+                left:0;
+                z-index:1200;
+                background:#fff;
+                border:1px solid #e5e7eb;
+                border-radius:10px;
+                box-shadow:0 16px 40px rgba(15,23,42,0.16), 0 2px 8px rgba(15,23,42,0.08);
+                min-width:220px;
+                max-height:260px;
+                overflow-y:auto;
+                display:none;
+                padding:6px;
+            }
+            .multiselect-panel.open{
+                display:block;
+            }
+            .multiselect-panel-actions{
+                display:flex;
+                justify-content:space-between;
+                padding:6px 8px;
+                border-bottom:1px solid #f1f5f9;
+                margin-bottom:4px;
+            }
+            .multiselect-panel-actions button{
+                background:none;
+                border:none;
+                color:var(--secondary);
+                font-size:.76rem;
+                font-weight:700;
+                cursor:pointer;
+                padding:2px 4px;
+            }
+            .multiselect-item{
+                display:flex;
+                align-items:center;
+                gap:8px;
+                padding:7px 8px;
+                border-radius:6px;
+                font-size:.85rem;
+                cursor:pointer;
+                color:#334155;
+            }
+            .multiselect-item:hover{
+                background:#eff6ff;
+            }
+            .multiselect-item input{
+                margin:0;
+                flex-shrink:0;
+            }
+            .multiselect-empty{
+                padding:10px 8px;
+                font-size:.82rem;
+                color:var(--text-muted);
+            }
+        </style>
+
+    </head>
+    <body>
+
+        <div class="page-wrap">
+
+            <h1 class="page-title">CEO Dashboard</h1>
+
+            <div class="stats-row">
+                <div class="stat-card total" id="totalCard">
+                    <div class="stat-label"><span class="stat-icon">&#128203;</span>Total</div>
+                    <div class="stat-value" id="statTotal">0</div>
+                </div>
+
+                <div class="stat-card total-closed" id="totalClosedCard">
+                    <div class="stat-label"><span class="stat-icon">&#9989;</span>Total Closed</div>
+                    <div class="stat-value" id="statClosed">0</div>
+                </div>
+
+                <div class="stat-card closed-ceo" data-stage="CEO Closed">
+                    <div class="stat-label"><span class="stat-icon">&#127970;</span>Closed by CEO</div>
+                    <div class="stat-value" id="statClosedByCeo">0</div>
+                </div>
+
+                <div class="stat-card pdo" data-stage="PDO">
+                    <div class="stat-label"><span class="stat-icon">&#128100;</span>PDO</div>
+                    <div class="stat-value" id="statPdo">0</div>
+                </div>
+                <div class="stat-card nodal" data-stage="Nodal">
+                    <div class="stat-label"><span class="stat-icon">&#127970;</span>Nodal</div>
+                    <div class="stat-value" id="statNodal">0</div>
+                </div>
+                <div class="stat-card eo" data-stage="EO">
+                    <div class="stat-label"><span class="stat-icon">&#9878;</span>EO</div>
+                    <div class="stat-value" id="statEo">0</div>
+                </div>
+
+                <div class="stat-card rejected" data-stage="Escalated by EO">
+                    <div class="stat-label"><span class="stat-icon">&#10060;</span>Escalated by EO</div>
+                    <div class="stat-value" id="statRejected">0</div>
+                </div>
+
+                <div class="stat-card breach" id="slaBreachCard">
+                    <div class="stat-label"><span class="stat-icon">&#9888;</span>Overdue</div>
+                    <div class="stat-value" id="statBreach">0</div>
+                </div>
+            </div>
+
+            <div class="panel">
+
+                <div class="filters">
+                    <div class="field">
+                        <label>Start Date</label>
+                        <input type="date" id="fStartDate" />
+                    </div>
+                    <div class="field">
+                        <label>End Date</label>
+                        <input type="date" id="fEndDate" />
+                    </div>
+                    <div class="field">
+                        <label>Mobile Number</label>
+                        <input type="text" id="fMobile" placeholder="Enter mobile number" />
+                    </div>
+                    <div class="field">
+                        <label>Ticket ID</label>
+                        <input type="text" id="fTicketId" placeholder="Enter ticket id" />
+                    </div>
+
+                    <div class="field">
+                        <label>Category</label>
+                        <select id="fCategory"><option value="">Select</option></select>
+                    </div>
+
+                    <div class="field">
+                        <label>Nodal Officer</label>
+                        <div class="multiselect" id="msNodal">
+                            <button type="button" class="multiselect-btn" id="msNodalBtn">
+                                <span class="ms-label" id="msNodalLabel">Nodal Officers</span>
+                                <span class="ms-caret">&#9660;</span>
+                            </button>
+                            <div class="multiselect-panel" id="msNodalPanel"></div>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>EO</label>
+                        <div class="multiselect" id="msEo">
+                            <button type="button" class="multiselect-btn" id="msEoBtn">
+                                <span class="ms-label" id="msEoLabel"> EOs</span>
+                                <span class="ms-caret">&#9660;</span>
+                            </button>
+                            <div class="multiselect-panel" id="msEoPanel"></div>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>PDO</label>
+                        <div class="multiselect" id="msPdo">
+                            <button type="button" class="multiselect-btn" id="msPdoBtn">
+                                <span class="ms-label" id="msPdoLabel"> PDOs</span>
+                                <span class="ms-caret">&#9660;</span>
+                            </button>
+                            <div class="multiselect-panel" id="msPdoPanel"></div>
+                        </div>
+                    </div>
+
+                    <div class="filters-actions">
+                        <button class="btn btn-primary" id="btnApply">&#128269; Apply</button>
+                        <button class="btn btn-outline" id="btnClear">&#10005; Clear</button>
+                       <button class="btn-icon" id="btnExport" title="Export to Excel (CSV)">&#128228;</button>
+                    </div>
+                </div>
+
+                <div class="loading-bar" id="loadingBar"><span></span></div>
+
+                <div class="table-scroll">
+                    <table class="data-table" id="dataTable">
+                        <thead><tr id="tableHeadRow"></tr></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                    <div class="empty-state" id="emptyState" style="display:none;">No data to display</div>
+                </div>
+
+                <div class="pagination">
+                    <span>Rows per page:</span>
+                    <select id="rowsPerPage">
+                        <option value="5">5</option>
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                    <span id="pageInfo">0–0 of 0</span>
+                    <button id="prevPage">&#8592;</button>
+                    <button id="nextPage">&#8594;</button>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="ticket-menu" id="ticketMenu">
+            <button class="ticket-menu-item" id="menuViewHistory"><span>&#128337;</span>View History</button>
+            <button class="ticket-menu-item" id="menuUploadReport" style="display:none;"><span>&#128228;</span>Upload Report</button>
+            <button class="ticket-menu-item" id="menuViewReport" style="display:none;"><span>&#128196;</span>View Report</button>
+        </div>
+
+        <div class="modal-overlay" id="modalOverlay">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <span>Upload Report</span>
+                    <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span class="ticket-chip" id="modalTicketChip">#--</span>
+                    </span>
+                </div>
+                <div class="modal-body">
+
+                    <div class="modal-row">
+                        <div class="field">
+                            <label>Caller Number</label>
+                            <input type="text" id="mCallerNumber" readonly />
+                        </div>
+                        <div class="field">
+                            <label>Category</label>
+                            <input type="text" id="mCategory" readonly />
+                        </div>
+                        <div class="field">
+                            <label>Taluka / Gram Panchayat</label>
+                            <input type="text" id="mLocation" readonly />
+                        </div>
+                    </div>
+
+                    <div class="review-block">
+                        <div class="review-block-title">Submitted Proof (All Rounds)</div>
+                        <div class="attachment-list" id="attachmentLinks"></div>
+                    </div>
+
+                    <div class="review-block">
+                        <div class="review-block-title">EO Remarks (reason for 2nd rejection)</div>
+                        <textarea id="mEoRemarks" readonly placeholder="EO's rejection remark will appear here"></textarea>
+                    </div>
+
+                    <div class="field">
+                        <label>CEO Remarks</label>
+                        <textarea id="mCeoRemarks" placeholder="Enter remarks about the uploaded report"></textarea>
+                    </div>
+
+                    <div class="review-block">
+                        <div class="review-block-title">Report File</div>
+                        <div class="file-input-wrap">
+                            <input type="file" id="mReportFile" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" />
+                            <div class="file-name-preview" id="fileNamePreview">No file selected</div>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="btnCancelModal">CANCEL</button>
+                    <button class="btn btn-upload" id="btnSubmitReport">&#8593; UPLOAD &amp; CLOSE</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="historyModalOverlay">
+            <div class="modal-box wide">
+                <div class="modal-header">
+                    <span id="historyModalTitle">Ticket History</span>
+                </div>
+                <div class="modal-body">
+                    <div class="table-scroll" style="padding:0;">
+                        <table class="data-table" id="historyTable">
+                            <thead><tr id="historyTableHeadRow"></tr></thead>
+                            <tbody id="historyTableBody"></tbody>
+                        </table>
+                        <div class="empty-state" id="historyEmptyState" style="display:none;">No history found</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="btnCloseHistory">CLOSE</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="viewReportModalOverlay">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <span>View Report</span>
+                    <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span class="ticket-chip" id="viewReportTicketChip">#--</span>
+                    </span>
+                </div>
+                <div class="modal-body">
+                    <div class="review-block">
+                        <div class="review-block-title">All Attachments</div>
+                        <div class="attachment-list" id="viewReportAttachmentLinks"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" id="btnCloseViewReport">CLOSE</button>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            $(function () {
+
+                var API_URL = "Api";
+                var UPLOAD_URL = "ceo/upload-action";
+                var FETCH_PROCEDURE = "sp_data_ceo_fetch";
+                var HISTORY_PROCEDURE = "sp_data_nodal_history";
+                var SOURCE = "CEO";
+                var USERNAME = new URLSearchParams(window.location.search).get("username") || "";
+
+                var columns = [];
+                var rows = [];
+                var page = 1;
+                var pageSize = 10;
+
+                var currentTicketId = null;
+                var currentRow = null;
+
+                var sortColumn = null;
+                var sortDirection = "asc";
+
+                var activeStage = "";
+                var allRows = [];
+                var slaOnlyFilter = false;
+                var closedOnlyFilter = false;
+                var $ticketMenu = $("#ticketMenu");
+                var menuRow = null;
+
+                function callProcedure(procedureName, params) {
+                    return $.ajax({
+                        url: API_URL,
+                        type: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify({
+                            type: "dynamic_procedure",
+                            procedure_name: procedureName,
+                            procedure_param: params
+                        })
+                    });
+                }
+
+                function createMultiSelect(opts) {
+                    var $btn = $(opts.btnId);
+                    var $panel = $(opts.panelId);
+                    var $label = $(opts.labelId);
+                    var placeholder = opts.placeholder;
+                    var onChange = opts.onChange || function () {}; 
+                    var selected = {}; 
+
+                    function renderPanel(items) {
+                        $panel.empty();
+
+                        if (!items || !items.length) {
+                            $panel.append($('<div></div>').addClass("multiselect-empty").text("No options"));
+                            return;
+                        }
+
+                        var $actions = $('<div></div>').addClass("multiselect-panel-actions");
+                        var $selectAll = $('<button type="button"></button>').text("Select All");
+                        var $clearAll = $('<button type="button"></button>').text("Clear");
+                        $selectAll.on("click", function () {
+                            items.forEach(function (it) {
+                                selected[it.value] = true;
+                            });
+                            renderPanel(items);
+                            updateLabel();
+                            onChange(); // NEW
+                        });
+                        $clearAll.on("click", function () {
+                            selected = {};
+                            renderPanel(items);
+                            updateLabel();
+                            onChange(); // NEW
+                        });
+                        $actions.append($selectAll).append($clearAll);
+                        $panel.append($actions);
+
+                        items.forEach(function (it) {
+                            var $item = $('<label></label>').addClass("multiselect-item");
+                            var $cb = $('<input type="checkbox" />').val(it.value);
+                            if (selected[it.value]) {
+                                $cb.prop("checked", true);
+                            }
+                            $cb.on("change", function () {
+                                if (this.checked) {
+                                    selected[it.value] = true;
+                                } else {
+                                    delete selected[it.value];
+                                }
+                                updateLabel();
+                                onChange(); // NEW
+                            });
+                            $item.append($cb).append($('<span></span>').text(it.label));
+                            $panel.append($item);
+                        });
+                    }
+
+                    function updateLabel() {
+                        var count = Object.keys(selected).length;
+                        if (count === 0) {
+                            $label.text(placeholder);
+                        } else {
+                            $label.text(count + " selected");
+                        }
+                    }
+
+                    $btn.on("click", function (e) {
+                        e.stopPropagation();
+                        var willOpen = !$panel.hasClass("open");
+                        $(".multiselect-panel.open").removeClass("open");
+                        if (willOpen) {
+                            $panel.addClass("open");
+                        }
+                    });
+
+                    $(document).on("click", function (e) {
+                        if ($panel.hasClass("open") && !$(e.target).closest(opts.containerId).length) {
+                            $panel.removeClass("open");
+                        }
+                    });
+
+                    return {
+                        setOptions: function (items) {
+                            renderPanel(items);
+                        },
+                        getSelected: function () {
+                            return Object.keys(selected);
+                        },
+                        clear: function (silent) {
+                            selected = {};
+                            updateLabel();
+                            $panel.find('input[type="checkbox"]').prop("checked", false);
+                            if (!silent) {
+                                onChange(); // NEW
+                            }
+                        }
+                    };
+                }
+
+                var msNodal = createMultiSelect({
+                    containerId: "#msNodal",
+                    btnId: "#msNodalBtn",
+                    panelId: "#msNodalPanel",
+                    labelId: "#msNodalLabel",
+                    placeholder: "All Nodal Officers",
+                    onChange: function () {
+                        msEo.clear(true);
+                        msPdo.clear(true);
+                        loadEoFilter();
+                        loadPdoFilter();
+                    }
+                });
+                var msEo = createMultiSelect({
+                    containerId: "#msEo",
+                    btnId: "#msEoBtn",
+                    panelId: "#msEoPanel",
+                    labelId: "#msEoLabel",
+                    placeholder: "All EOs",
+                    onChange: function () {
+                        msPdo.clear(true);
+                        loadPdoFilter();
+                    }
+                });
+                var msPdo = createMultiSelect({
+                    containerId: "#msPdo",
+                    btnId: "#msPdoBtn",
+                    panelId: "#msPdoPanel",
+                    labelId: "#msPdoLabel",
+                    placeholder: "All PDOs"
+                });
+
+                function loadCategoryFilter() {
+                    callProcedure("sp_fetchDropDowns", ["CATEGORY", "", "", ""]).done(function (resp) {
+                        var $sel = $("#fCategory").html('<option value="">Select</option>');
+                        if (resp && resp.success && resp.result && resp.result.rows) {
+                            var seen = {};
+                            resp.result.rows.forEach(function (r) {
+                                var val = r[0];
+                                if (val && !seen[val]) {
+                                    seen[val] = true;
+                                    $sel.append($("<option></option>").val(val).text(val));
+                                }
+                            });
+                        }
+                    });
+                }
+
+
+                function loadNodalFilter() {
+                    callProcedure("sp_fetchDropDownsCascade", ["NODAL", "", "", "", ""]).done(function (resp) {
+                        var items = [];
+                        var seen = {};
+                        if (resp && resp.success && resp.result && resp.result.rows) {
+                            resp.result.rows.forEach(function (r) {
+                                var val = r[0]; 
+                                if (val && !seen[val]) {
+                                    seen[val] = true;
+                                    items.push({value: val, label: val});
+                                }
+                            });
+                        }
+                        msNodal.setOptions(items);
+                    });
+                }
+
+                function loadEoFilter() {
+                    var nodalCsv = msNodal.getSelected().join(",");
+                    callProcedure("sp_fetchDropDownsCascade", ["PDOEXEC", "", "", nodalCsv, ""]).done(function (resp) {
+                        var items = [];
+                        var seen = {};
+                        if (resp && resp.success && resp.result && resp.result.rows) {
+                            resp.result.rows.forEach(function (r) {
+                                var val = r[0]; 
+                                if (val && !seen[val]) {
+                                    seen[val] = true;
+                                    items.push({value: val, label: val});
+                                }
+                            });
+                        }
+                        msEo.setOptions(items);
+                    });
+                }
+
+                function loadPdoFilter() {
+                    var nodalCsv = msNodal.getSelected().join(",");
+                    var eoCsv = msEo.getSelected().join(",");
+                    callProcedure("sp_fetchDropDownsCascade", ["PDOOFFICER", "", "", nodalCsv, eoCsv]).done(function (resp) {
+                        var items = [];
+                        var seen = {};
+                        if (resp && resp.success && resp.result && resp.result.rows) {
+                            resp.result.rows.forEach(function (r) {
+                                var val = r[0]; 
+                                if (val && !seen[val]) {
+                                    seen[val] = true;
+                                    items.push({value: val, label: val});
+                                }
+                            });
+                        }
+                        msPdo.setOptions(items);
+                    });
+                }
+
+                function fetchData() {
+                    showLoading(true);
+
+                    var startDate = $("#fStartDate").val();
+                    var endDate = $("#fEndDate").val();
+                    var mobile = $("#fMobile").val();
+                    var ticketId = $("#fTicketId").val();
+
+                    var category = $("#fCategory").val();
+                    var nodalList = msNodal.getSelected().join(",");
+                    var eoList = msEo.getSelected().join(",");
+                    var pdoList = msPdo.getSelected().join(",");
+
+                    callProcedure("sp_data_ceo_rtm", [
+                        startDate, endDate, mobile, ticketId, SOURCE, USERNAME, "",
+                        category, nodalList, eoList, pdoList
+                    ])
+                            .done(function (resp) {
+                                if (resp && resp.success && resp.result) {
+                                    columns = resp.result.columns || [];
+                                    var rawRows = resp.result.rows || [];
+                                    allRows = rawRows.map(function (r, idx) {
+                                        var obj = {_rowId: idx};
+                                        columns.forEach(function (colName, i) {
+                                            obj[colName] = r[i];
+                                        });
+                                        return obj;
+                                    });
+                                } else {
+                                    columns = [];
+                                    allRows = [];
+                                }
+                                applyDisplayFilter();
+                            })
+                            .fail(function () {
+                                columns = [];
+                                allRows = [];
+                                applyDisplayFilter();
+                            })
+                            .always(function () {
+                                showLoading(false);
+                            });
+                }
+
+                function applyDisplayFilter() {
+                    rows = allRows.filter(function (r) {
+                        var passStage = true;
+                        if (closedOnlyFilter) {
+                            var stageVal = String(r["Ticket Stage"] || "");
+                            passStage = (stageVal === "Approved" || stageVal === "CEO Closed");
+                        } else if (activeStage) {
+                            var stageVal2 = r["Ticket Stage"];
+                            passStage = String(stageVal2 || "").toLowerCase() === activeStage.toLowerCase();
+                        }
+                        var passSla = true;
+                        if (slaOnlyFilter) {
+                            passSla = String(r["SLA Breach"]).toLowerCase() === "yes";
+                        }
+                        return passStage && passSla;
+                    });
+                    sortColumn = null;
+                    sortDirection = "asc";
+                    page = 1;
+                    renderTable();
+                    computeStats();
+                }
+
+                function showLoading(state) {
+                    $("#loadingBar").toggleClass("active", state);
+                }
+
+                function computeStats() {
+                    var counts = {"PDO": 0, "Nodal": 0, "EO": 0, "Escalated by EO": 0, "Approved": 0, "CEO Closed": 0};
+                    var breach = 0;
+
+                    allRows.forEach(function (r) {
+                        var stage = r["Ticket Stage"];
+                        if (stage && Object.prototype.hasOwnProperty.call(counts, stage)) {
+                            counts[stage]++;
+                        }
+                        if (String(r["SLA Breach"]).toLowerCase() === "yes") {
+                            breach++;
+                        }
+                    });
+
+                    $("#statTotal").text(allRows.length);
+                    $("#statPdo").text(counts["PDO"]);
+                    $("#statNodal").text(counts["Nodal"]);
+                    $("#statEo").text(counts["EO"]);
+                    $("#statRejected").text(counts["Escalated by EO"]);
+                    $("#statClosed").text(counts["Approved"] + counts["CEO Closed"]);
+                    $("#statClosedByCeo").text(counts["CEO Closed"]);
+                    $("#statBreach").text(breach);
+                }
+
+                function compareValues(a, b) {
+                    var va = a == null ? "" : a;
+                    var vb = b == null ? "" : b;
+
+                    var na = parseFloat(va);
+                    var nb = parseFloat(vb);
+                    var bothNumeric = va !== "" && vb !== "" && !isNaN(na) && !isNaN(nb);
+
+                    if (bothNumeric) {
+                        return na - nb;
+                    }
+
+                    var da = Date.parse(va);
+                    var db = Date.parse(vb);
+                    var bothDates = va !== "" && vb !== "" && !isNaN(da) && !isNaN(db) && /\d{4}-\d{2}-\d{2}/.test(String(va));
+                    if (bothDates) {
+                        return da - db;
+                    }
+
+                    return String(va).toLowerCase().localeCompare(String(vb).toLowerCase());
+                }
+
+                function sortByColumn(colName) {
+                    if (sortColumn === colName) {
+                        sortDirection = sortDirection === "asc" ? "desc" : "asc";
+                    } else {
+                        sortColumn = colName;
+                        sortDirection = "asc";
+                    }
+
+                    rows.sort(function (a, b) {
+                        var cmp = compareValues(a[colName], b[colName]);
+                        return sortDirection === "asc" ? cmp : -cmp;
+                    });
+
+                    page = 1;
+                    renderTable();
+                }
+
+                function stageBadge(val) {
+                    var v = String(val == null ? "" : val);
+                    var cls = "badge-approved";
+                    if (v === "PDO")
+                        cls = "badge-pdo";
+                    else if (v === "Nodal")
+                        cls = "badge-nodal";
+                    else if (v === "EO")
+                        cls = "badge-eo";
+                    else if (v === "Escalated by EO")
+                        cls = "badge-rejected";
+                    else if (v === "CEO Closed")
+                        cls = "badge-ceoclosed";
+                    else if (v === "Approved")
+                        cls = "badge-approved";
+                    return $('<span></span>').addClass("badge " + cls).text(v || "-");
+                }
+
+                function renderTable() {
+                    var $headRow = $("#tableHeadRow").empty();
+                    var $body = $("#tableBody").empty();
+
+                    if (!columns.length || !rows.length) {
+                        $("#dataTable").hide();
+                        $("#emptyState").show();
+                        updatePaginationInfo(0, 0, 0);
+                        return;
+                    }
+                    $("#dataTable").show();
+                    $("#emptyState").hide();
+
+                    columns.forEach(function (c) {
+                        var $th = $("<th></th>").text(c);
+                        if (sortColumn === c) {
+                            $th.append($("<span></span>").addClass("sort-arrow").text(sortDirection === "asc" ? "▲" : "▼"));
+                        }
+                        $th.on("click", function () {
+                            sortByColumn(c);
+                        });
+                        $headRow.append($th);
+                    });
+
+                    var totalRows = rows.length;
+                    var maxPage = Math.max(1, Math.ceil(totalRows / pageSize));
+                    if (page > maxPage)
+                        page = maxPage;
+
+                    var start = (page - 1) * pageSize;
+                    var end = Math.min(start + pageSize, totalRows);
+                    var pageRows = rows.slice(start, end);
+
+                    pageRows.forEach(function (row) {
+                        var $tr = $("<tr></tr>");
+                        if (String(row["SLA Breach"]).toLowerCase() === "yes")
+                            $tr.addClass("row-breach");
+
+                        columns.forEach(function (colName, colIndex) {
+                            var $td = $("<td></td>");
+                            if (colIndex === 1) {
+                                var $wrap = $("<span></span>").addClass("ticket-cell");
+                                var $dots = $("<button></button>").addClass("dots-btn").html("&#8942;");
+                                $dots.on("click", (function (r) {
+                                    return function (e) {
+                                        e.stopPropagation();
+                                        openTicketMenu(e.currentTarget, r);
+                                    };
+                                })(row));
+                                var $label = $("<span></span>").addClass("ticket-id-text").text(row[colName]);
+                                $wrap.append($dots).append($label);
+                                $td.append($wrap);
+                            } else if (colName === "Ticket Stage") {
+                                $td.append(stageBadge(row[colName]));
+                            } else {
+                                $td.text(row[colName] != null ? row[colName] : "");
+                            }
+                            $tr.append($td);
+                        });
+                        $body.append($tr);
+                    });
+
+                    updatePaginationInfo(start + 1, end, totalRows);
+                }
+
+                function updatePaginationInfo(from, to, total) {
+                    if (total === 0) {
+                        $("#pageInfo").text("0–0 of 0");
+                    } else {
+                        $("#pageInfo").text(from + "–" + to + " of " + total);
+                    }
+                    $("#prevPage").prop("disabled", page <= 1);
+                    $("#nextPage").prop("disabled", (page * pageSize) >= total);
+                }
+
+                $("#rowsPerPage").on("change", function () {
+                    pageSize = parseInt($(this).val(), 10);
+                    page = 1;
+                    renderTable();
+                });
+
+                $("#prevPage").on("click", function () {
+                    if (page > 1) {
+                        page--;
+                        renderTable();
+                    }
+                });
+
+                $("#nextPage").on("click", function () {
+                    page++;
+                    renderTable();
+                });
+
+                $("#btnApply").on("click", function () {
+                    fetchData();
+                });
+
+
+                $("#btnClear").on("click", function () {
+                    $("#fStartDate").val("");
+                    $("#fEndDate").val("");
+                    $("#fMobile").val("");
+                    $("#fTicketId").val("");
+                    $("#fCategory").val("");
+                    msNodal.clear(true);
+                    msEo.clear(true);
+                    msPdo.clear(true);
+                    loadEoFilter();
+                    loadPdoFilter();
+
+                    activeStage = "";
+                    slaOnlyFilter = false;
+                    closedOnlyFilter = false;
+                    $(".stat-card").removeClass("active-filter");
+                    $("#totalCard").addClass("active-filter");
+                    fetchData();
+                });
+
+                $("#totalCard").on("click", function () {
+                    activeStage = "";
+                    slaOnlyFilter = false;
+                    closedOnlyFilter = false;
+                    $(".stat-card").removeClass("active-filter");
+                    $(this).addClass("active-filter");
+                    applyDisplayFilter();
+                });
+
+                $(".stat-card[data-stage]").on("click", function () {
+                    var stage = $(this).data("stage") || "";
+                    slaOnlyFilter = false;
+                    closedOnlyFilter = false;
+
+                    if (activeStage === stage) {
+                        activeStage = "";
+                    } else {
+                        activeStage = stage;
+                    }
+                    $(".stat-card").removeClass("active-filter");
+                    if (activeStage !== "") {
+                        $('.stat-card[data-stage="' + activeStage + '"]').addClass("active-filter");
+                    } else {
+                        $("#totalCard").addClass("active-filter");
+                    }
+
+                    applyDisplayFilter();
+                });
+
+                $("#slaBreachCard").on("click", function () {
+                    activeStage = "";
+                    closedOnlyFilter = false;
+
+                    slaOnlyFilter = !slaOnlyFilter;
+
+                    $(".stat-card").removeClass("active-filter");
+                    if (slaOnlyFilter) {
+                        $(this).addClass("active-filter");
+                    } else {
+                        $("#totalCard").addClass("active-filter");
+                    }
+
+                    applyDisplayFilter();
+                });
+
+                $("#totalClosedCard").on("click", function () {
+                    activeStage = "";
+                    slaOnlyFilter = false;
+                    closedOnlyFilter = !closedOnlyFilter;
+
+                    $(".stat-card").removeClass("active-filter");
+                    if (closedOnlyFilter) {
+                        $(this).addClass("active-filter");
+                    } else {
+                        $("#totalCard").addClass("active-filter");
+                    }
+
+                    applyDisplayFilter();
+                });
+
+                function isForceTextColumn(colName) {
+                    var key = String(colName).toLowerCase();
+                    return /ticket|id|mobile|number|phone|officer|agent|date|dob/.test(key);
+                }
+
+                function csvCell(colName, val) {
+                    var s = val == null ? "" : String(val);
+                    if (isForceTextColumn(colName) && s !== "") {
+                        s = s.replace(/"/g, '""');
+                        return '="' + s + '"';
+                    }
+                    return csvEscape(val);
+                }
+
+                $("#btnExport").on("click", function () {
+                    if (!rows.length) {
+                        alert("No data to export");
+                        return;
+                    }
+                    var csvLines = [];
+                    csvLines.push(columns.map(csvEscape).join(","));
+                    rows.forEach(function (r) {
+                        csvLines.push(columns.map(function (c) {
+                            return csvCell(c, r[c]);
+                        }).join(","));
+                    });
+
+                    var BOM = "\uFEFF";
+                    var blob = new Blob([BOM + csvLines.join("\n")], {type: "text/csv;charset=utf-8;"});
+
+                    var link = document.createElement("a");
+                    link.href = URL.createObjectURL(blob);
+                    link.download = "CEO_AllTickets_" + new Date().toISOString().slice(0, 10) + ".csv";
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                });
+
+                function csvEscape(val) {
+                    var s = val == null ? "" : String(val);
+                    if (s.indexOf(",") !== -1 || s.indexOf('"') !== -1 || s.indexOf("\n") !== -1) {
+                        s = '"' + s.replace(/"/g, '""') + '"';
+                    }
+                    return s;
+                }
+
+                function renderAttachmentLinks(row) {
+                    var $wrap = $("#attachmentLinks").empty();
+                    var items = [];
+
+                    if (row.pdo_file_paths) {
+                        String(row.pdo_file_paths).split(",").forEach(function (p) {
+                            if (p.trim())
+                                items.push({label: "Complaint Attachment", path: p.trim(), icon: "\uD83D\uDCCE"});
+                        });
+                    }
+                    if (row.pdo_before_image_path)
+                        items.push({label: "Before Image (Original)", path: row.pdo_before_image_path, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_after_image_path)
+                        items.push({label: "After Image (Original)", path: row.pdo_after_image_path, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_before_image_path_2)
+                        items.push({label: "Before Image (Rework)", path: row.pdo_before_image_path_2, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_after_image_path_2)
+                        items.push({label: "After Image (Rework)", path: row.pdo_after_image_path_2, icon: "\uD83D\uDCF7"});
+
+                    if (!items.length) {
+                        $wrap.append($("<span></span>").addClass("no-attachments").text("No attachments"));
+                        return;
+                    }
+
+                    items.forEach(function (item) {
+                        var $chip = $("<button></button>")
+                                .addClass("attachment-chip")
+                                .html('<span class="chip-icon">' + item.icon + '</span>' + item.label)
+                                .on("click", function () {
+                                    window.open("FileDownload?link=" + encodeURIComponent(item.path), "_blank");
+                                });
+                        $wrap.append($chip);
+                    });
+                }
+
+                function renderViewReportAttachments(row) {
+                    var $wrap = $("#viewReportAttachmentLinks").empty();
+                    var items = [];
+
+                    if (row.pdo_file_paths) {
+                        String(row.pdo_file_paths).split(",").forEach(function (p) {
+                            if (p.trim())
+                                items.push({label: "Complaint Attachment", path: p.trim(), icon: "\uD83D\uDCCE"});
+                        });
+                    }
+                    if (row.pdo_before_image_path)
+                        items.push({label: "Before Image (Original)", path: row.pdo_before_image_path, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_after_image_path)
+                        items.push({label: "After Image (Original)", path: row.pdo_after_image_path, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_before_image_path_2)
+                        items.push({label: "Before Image (Rework)", path: row.pdo_before_image_path_2, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_after_image_path_2)
+                        items.push({label: "After Image (Rework)", path: row.pdo_after_image_path_2, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_ceo_file_path)
+                        items.push({label: "CEO Report", path: row.pdo_ceo_file_path, icon: "\uD83D\uDCC4"});
+
+                    if (!items.length) {
+                        $wrap.append($("<span></span>").addClass("no-attachments").text("No attachments"));
+                        return;
+                    }
+
+                    items.forEach(function (item) {
+                        var $chip = $("<button></button>")
+                                .addClass("attachment-chip")
+                                .html('<span class="chip-icon">' + item.icon + '</span>' + item.label)
+                                .on("click", function () {
+                                    window.open("FileDownload?link=" + encodeURIComponent(item.path), "_blank");
+                                });
+                        $wrap.append($chip);
+                    });
+                }
+
+                function openViewReportModal(row) {
+                    var ticketId = row["Ticket ID"];
+
+                    $("#viewReportTicketChip").text("#" + ticketId);
+                    $("#viewReportAttachmentLinks").empty();
+                    $("#viewReportModalOverlay").addClass("open");
+
+                    callProcedure(FETCH_PROCEDURE, ["", ticketId, ""])
+                            .done(function (resp) {
+                                if (resp && resp.success && resp.result && resp.result.rows && resp.result.rows.length) {
+                                    var cols = resp.result.columns || [];
+                                    var r = resp.result.rows[0];
+                                    var freshRow = {};
+                                    cols.forEach(function (c, i) {
+                                        freshRow[c] = r[i];
+                                    });
+                                    renderViewReportAttachments(freshRow);
+                                } else {
+                                    renderViewReportAttachments({});
+                                }
+                            })
+                            .fail(function () {
+                                renderViewReportAttachments({});
+                            });
+                }
+
+                $("#btnCloseViewReport").on("click", function () {
+                    $("#viewReportModalOverlay").removeClass("open");
+                });
+                $("#viewReportModalOverlay").on("click", function (e) {
+                    if (e.target === this) {
+                        $(this).removeClass("open");
+                    }
+                });
+
+                function openTicketMenu(anchorEl, row) {
+                    menuRow = row;
+                    var isRejected = String(row["Ticket Stage"]) === "Escalated by EO";
+                    $("#menuUploadReport").toggle(isRejected);
+
+                    var isClosedByCeo = String(row["Ticket Stage"]) === "CEO Closed";
+                    $("#menuViewReport").toggle(isClosedByCeo);
+
+                    var rect = anchorEl.getBoundingClientRect();
+                    $ticketMenu.css({
+                        top: (rect.bottom + window.scrollY + 6) + "px",
+                        left: (rect.left + window.scrollX) + "px"
+                    }).addClass("open");
+                }
+
+                function closeTicketMenu() {
+                    $ticketMenu.removeClass("open");
+                    menuRow = null;
+                }
+
+                $(document).on("click", function (e) {
+                    if ($ticketMenu.hasClass("open") && !$(e.target).closest("#ticketMenu").length) {
+                        closeTicketMenu();
+                    }
+                });
+
+                $("#menuUploadReport").on("click", function () {
+                    var r = menuRow;
+                    closeTicketMenu();
+                    if (r) {
+                        openUploadModal(r);
+                    }
+                });
+
+                $("#menuViewHistory").on("click", function () {
+                    var r = menuRow;
+                    closeTicketMenu();
+                    if (r) {
+                        openHistoryModal(r);
+                    }
+                });
+
+                $("#menuViewReport").on("click", function () {
+                    var r = menuRow;
+                    closeTicketMenu();
+                    if (r) {
+                        openViewReportModal(r);
+                    }
+                });
+
+                function openUploadModal(row) {
+                    currentRow = row;
+                    currentTicketId = row["Ticket ID"];
+
+                    $("#modalTicketChip").text("#" + currentTicketId);
+                    $("#mCallerNumber").val(row["Caller Number"] || "");
+                    $("#mCategory").val(row["Issue Category"] || "");
+
+                    var taluka = row["Taluka"] || "";
+                    var gp = row["Gram Panchayat"] || "";
+                    $("#mLocation").val([taluka, gp].filter(Boolean).join(" / "));
+
+                    $("#mEoRemarks").val("");
+                    $("#mCeoRemarks").val("");
+                    $("#mReportFile").val("");
+                    $("#fileNamePreview").text("No file selected");
+                    $("#attachmentLinks").empty();
+
+                    $("#modalOverlay").addClass("open");
+
+                    callProcedure(FETCH_PROCEDURE, ["", currentTicketId, ""])
+                            .done(function (resp) {
+                                if (resp && resp.success && resp.result && resp.result.rows && resp.result.rows.length) {
+                                    var cols = resp.result.columns || [];
+                                    var r = resp.result.rows[0];
+                                    var freshRow = {};
+                                    cols.forEach(function (c, i) {
+                                        freshRow[c] = r[i];
+                                    });
+                                    $("#mEoRemarks").val(freshRow.pdo_eo_remarks || "");
+                                    renderAttachmentLinks(freshRow);
+                                }
+                            });
+                }
+
+                function closeModal() {
+                    $("#modalOverlay").removeClass("open");
+                    currentTicketId = null;
+                    currentRow = null;
+                }
+
+                $("#btnCancelModal").on("click", closeModal);
+                $("#modalOverlay").on("click", function (e) {
+                    if (e.target === this)
+                        closeModal();
+                });
+
+                $("#mReportFile").on("change", function () {
+                    var f = this.files && this.files[0];
+                    $("#fileNamePreview").text(f ? f.name : "No file selected");
+                });
+
+                function openHistoryModal(row) {
+                    var ticketId = row["Ticket ID"];
+
+                    $("#historyModalTitle").text("Ticket History — " + ticketId);
+                    $("#historyTableHeadRow").empty();
+                    $("#historyTableBody").empty();
+                    $("#historyEmptyState").hide();
+                    $("#historyTable").show();
+                    $("#historyModalOverlay").addClass("open");
+
+                    callProcedure(HISTORY_PROCEDURE, [ticketId])
+                            .done(function (resp) {
+                                if (resp && resp.success && resp.result && resp.result.rows && resp.result.rows.length) {
+                                    var cols = resp.result.columns || [];
+                                    var $head = $("#historyTableHeadRow");
+                                    var $body = $("#historyTableBody");
+                                    cols.forEach(function (c) {
+                                        $head.append($("<th></th>").text(c));
+                                    });
+
+                                    resp.result.rows.forEach(function (r) {
+                                        var $tr = $("<tr></tr>");
+                                        cols.forEach(function (c, i) {
+                                            var val = r[i];
+                                            $tr.append($("<td></td>").text(val != null && val !== "" ? val : "—"));
+                                        });
+                                        $body.append($tr);
+                                    });
+                                } else {
+                                    $("#historyTable").hide();
+                                    $("#historyEmptyState").text("No history found").show();
+                                }
+                            })
+                            .fail(function () {
+                                $("#historyTable").hide();
+                                $("#historyEmptyState").text("Failed to load history. Please try again.").show();
+                            });
+                }
+
+                $("#btnCloseHistory").on("click", function () {
+                    $("#historyModalOverlay").removeClass("open");
+                });
+                $("#historyModalOverlay").on("click", function (e) {
+                    if (e.target === this) {
+                        $(this).removeClass("open");
+                    }
+                });
+
+                $("#btnSubmitReport").on("click", function () {
+                    if (!currentTicketId) {
+                        alert("no ticket id found !");
+                        return;
+                    }
+
+                    var fileEl = document.getElementById("mReportFile");
+                    var file = fileEl.files && fileEl.files[0];
+                    if (!file) {
+                        alert("please attach a report file!");
+                        return;
+                    }
+
+                    var formData = new FormData();
+                    formData.append("ticketId", currentTicketId);
+                    formData.append("remarks", $("#mCeoRemarks").val());
+                    formData.append("username", USERNAME || "test");
+                    formData.append("file", file);
+
+                    $.ajax({
+                        url: UPLOAD_URL,
+                        type: "POST",
+                        data: formData,
+                        processData: false,
+                        contentType: false
+                    }).done(function (resp) {
+                        if (resp && resp.success) {
+                            alert("Report uploaded, ticket closed!");
+                            closeModal();
+                            currentTicketId = null;
+                            fetchData();
+                        } else {
+                            alert((resp && resp.result) || "Failed to upload report");
+                        }
+                    }).fail(function () {
+                        alert("Failed to upload report");
+                    });
+                });
+
+                $("#totalCard").addClass("active-filter");
+                loadCategoryFilter();
+                loadNodalFilter();
+                loadEoFilter();
+                loadPdoFilter();
+                fetchData();
+
+            });
+        </script>
+
+    </body>
+</html>

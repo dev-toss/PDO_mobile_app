@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Citizen Complaint | Karnataka PDO CRM</title>
+        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
+        <style>
+            :root {
+                --primary: #1769aa;
+                --ink: #17212b;
+                --muted: #64748b;
+                --border: #d7e0e8;
+                --panel: #fff;
+                --background: #f3f7fa;
+                --danger: #b42318;
+                --success: #067647;
+            }
+            * { box-sizing: border-box; }
+            body {
+                margin: 0;
+                background: var(--background);
+                color: var(--ink);
+                font-family: "Segoe UI", Roboto, "Noto Sans Kannada", Arial, sans-serif;
+            }
+            header {
+                padding: 18px 22px;
+                color: #fff;
+                background: var(--primary);
+                font-size: 1.1rem;
+                font-weight: 700;
+            }
+            main { max-width: 760px; margin: 28px auto; padding: 0 16px 36px; }
+            .card {
+                background: var(--panel);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 22px;
+                margin-bottom: 18px;
+                box-shadow: 0 5px 18px rgba(15, 23, 42, .05);
+            }
+            h1, h2 { margin: 0 0 8px; }
+            h1 { font-size: 1.35rem; }
+            h2 { font-size: 1.1rem; }
+            p { margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
+            .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+            .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+            .wide { grid-column: 1 / -1; }
+            label { font-size: .85rem; font-weight: 650; }
+            input, select, textarea {
+                width: 100%; min-width: 0; padding: 11px 12px;
+                border: 1px solid var(--border); border-radius: 7px;
+                background: #fff; color: var(--ink); font: inherit;
+            }
+            textarea { min-height: 112px; resize: vertical; }
+            input:focus, select:focus, textarea:focus { outline: 2px solid #bfdbfe; border-color: var(--primary); }
+            button {
+                border: 0; border-radius: 7px; padding: 11px 16px;
+                background: var(--primary); color: white; font: inherit;
+                font-weight: 650; cursor: pointer;
+            }
+            button:disabled { opacity: .6; cursor: wait; }
+            .hint { margin: 0; font-size: .8rem; color: var(--muted); }
+            .notice { margin-top: 14px; padding: 12px; border-radius: 7px; display: none; line-height: 1.5; }
+            .notice.error { display: block; color: var(--danger); background: #fef3f2; }
+            .notice.success { display: block; color: var(--success); background: #ecfdf3; }
+            .credential { display: block; padding: 10px; margin: 5px 0; border-radius: 5px; background: #fff; color: var(--ink); overflow-wrap: anywhere; font-family: monospace; }
+            .status-list { margin: 8px 0 0; padding-left: 18px; line-height: 1.7; }
+            .history-item { padding: 14px 0; border-top: 1px solid var(--border); }
+            .history-item:first-child { border-top: 0; }
+            .inline-button { margin-top: 8px; }
+            @media (max-width: 560px) {
+                main { margin-top: 16px; }
+                .card { padding: 17px; }
+                .grid { grid-template-columns: 1fr; }
+                .wide { grid-column: auto; }
+            }
+        </style>
+    </head>
+    <body>
+        <header>Karnataka PDO CRM · Citizen Services</header>
+        <main>
+            <section class="card">
+                <h1>Citizen account</h1>
+                <p>Use your mobile number and password to sign in or create an account. Phone ownership is not verified because SMS OTP is not enabled. Password recovery requires support.</p>
+                <form id="accountForm">
+                    <div class="grid">
+                        <div id="signupNameField" class="field wide" style="display:none">
+                            <label for="authName">Your name</label>
+                            <input id="authName" maxlength="200" autocomplete="name" />
+                        </div>
+                        <div class="field wide">
+                            <label for="authPhone">Mobile number</label>
+                            <input id="authPhone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required autocomplete="tel" />
+                        </div>
+                        <div class="field wide">
+                            <label for="authPassword">Password</label>
+                            <input id="authPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password" />
+                            <p class="hint">Use at least 8 characters.</p>
+                        </div>
+                        <div class="field wide">
+                            <button id="authSubmit" type="submit">Sign in</button>
+                            <button id="authModeToggle" class="inline-button" type="button">Create account</button>
+                        </div>
+                    </div>
+                    <div id="accountNotice" class="notice" role="status" aria-live="polite"></div>
+                </form>
+                <div id="signedIn" style="display:none">
+                    <p id="accountSummary"></p>
+                    <button id="logoutButton" type="button">Sign out</button>
+                </div>
+            </section>
+
+            <section id="complaintCard" class="card" style="display:none">
+                <h1>Register a complaint</h1>
+                <p>Submit directly to the PDO CRM. Aadhaar is not required. Your location is used to route the complaint to its mapped Nodal Officer. Your new complaint will appear in your account history.</p>
+                <form id="complaintForm">
+                    <div class="grid">
+                        <div class="field">
+                            <label for="name">Your name</label>
+                            <input id="name" name="name" maxlength="200" required autocomplete="name" readonly />
+                        </div>
+                        <div class="field">
+                            <label for="phone">Mobile number</label>
+                            <input id="phone" name="phone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required autocomplete="tel" readonly />
+                        </div>
+                        <div class="field">
+                            <label for="taluka">Taluka</label>
+                            <select id="taluka" name="taluka" required><option value="">Loading...</option></select>
+                        </div>
+                        <div class="field">
+                            <label for="gramPanchayat">Gram Panchayat</label>
+                            <select id="gramPanchayat" name="gramPanchayat" required disabled><option value="">Select Taluka first</option></select>
+                        </div>
+                        <div class="field wide">
+                            <label for="category">Complaint category</label>
+                            <select id="category" name="category" required><option value="">Loading...</option></select>
+                        </div>
+                        <div class="field wide">
+                            <label for="description">Describe the complaint</label>
+                            <textarea id="description" name="description" maxlength="2000" required></textarea>
+                        </div>
+                        <div class="field wide">
+                            <label for="attachments">Photos or voice note (optional)</label>
+                            <input id="attachments" name="attachments" type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/3gpp" multiple />
+                            <p class="hint">Up to four photos/audio files, maximum 10 MB per file and 20 MB total. Do not attach sensitive documents.</p>
+                        </div>
+                        <input id="csrfToken" name="csrfToken" type="hidden" />
+                        <div class="field wide"><button id="submitButton" type="submit">Submit complaint</button></div>
+                    </div>
+                    <div id="submitNotice" class="notice" role="status" aria-live="polite"></div>
+                </form>
+            </section>
+
+            <section id="historyCard" class="card" style="display:none">
+                <h2>My complaints</h2>
+                <div id="historyNotice" class="notice" role="status" aria-live="polite"></div>
+                <div id="historyList"></div>
+            </section>
+
+            <section class="card">
+                <h2>Find an older complaint</h2>
+                <p>Use this legacy lookup only for complaints submitted before citizen accounts were introduced. New complaints are listed in My complaints after you sign in.</p>
+                <form id="statusForm">
+                    <div class="grid">
+                        <div class="field">
+                            <label for="statusTicket">Ticket number</label>
+                            <input id="statusTicket" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" required />
+                        </div>
+                        <div class="field">
+                            <label for="accessCode">Private access code</label>
+                            <input id="accessCode" autocomplete="off" required />
+                        </div>
+                        <div class="field wide"><button type="submit">Check status</button></div>
+                    </div>
+                    <div id="statusNotice" class="notice" role="status" aria-live="polite"></div>
+                </form>
+            </section>
+        </main>
+        <script>
+            $(function () {
+                var csrfToken = "";
+                var authMode = "login";
+                var citizenAccount = null;
+                var statusLabels = {
+                    PDO_ASSIGN_PENDING: "Received — awaiting PDO assignment",
+                    PDO_ACCEPTANCE_PENDING: "Assigned — awaiting PDO acceptance",
+                    PDO_RESOLUTION_PENDING: "Assigned to PDO — work in progress",
+                    NODAL_OFFICER_VERIFICATION_PENDING: "Work submitted — awaiting verification",
+                    EO_REVIEW_PENDING: "Under Executive Officer review",
+                    PDO_REWORK_PENDING: "Rework in progress",
+                    CEO_REVIEW_PENDING: "Under CEO review",
+                    CEO_ACTION_TAKEN: "Closed by CEO",
+                    APPROVED_AND_CLOSED: "Approved and closed"
+                };
+
+                function showNotice($notice, kind, message) {
+                    $notice.removeClass("error success").addClass(kind).text(message).show();
+                }
+
+                function complaintStatus(item) {
+                    return statusLabels[item.pdo_current_status]
+                        || item.pdo_complaint_status
+                        || item.pdo_current_status
+                        || "Received";
+                }
+
+                function setAuthMode(mode) {
+                    authMode = mode;
+                    var signingUp = mode === "signup";
+                    $("#signupNameField").toggle(signingUp);
+                    $("#authName").prop("required", signingUp);
+                    $("#authPassword").attr("autocomplete", signingUp ? "new-password" : "current-password");
+                    $("#authSubmit").text(signingUp ? "Create account" : "Sign in");
+                    $("#authModeToggle").text(signingUp ? "I already have an account" : "Create account");
+                    $("#accountNotice").removeClass("error success").hide();
+                }
+
+                function updateAuthenticatedState(state) {
+                    csrfToken = state.csrfToken || "";
+                    $("#csrfToken").val(csrfToken);
+                    if (state.authenticated && state.account) {
+                        citizenAccount = state.account;
+                        $("#accountForm").hide();
+                        $("#signedIn").show();
+                        $("#accountSummary").text("Signed in as " + state.account.name + " (" + state.account.phone + ")");
+                        $("#complaintCard, #historyCard").show();
+                        $("#name").val(state.account.name);
+                        $("#phone").val(state.account.phone);
+                        loadHistory();
+                    } else {
+                        citizenAccount = null;
+                        $("#accountForm").show();
+                        $("#signedIn").hide();
+                        $("#complaintCard, #historyCard").hide();
+                        $("#name, #phone").val("");
+                    }
+                }
+
+                function loadHistory() {
+                    $("#historyList").empty();
+                    $.getJSON("citizen", {action: "history"}).done(function (response) {
+                        if (!response || !response.success) {
+                            showNotice($("#historyNotice"), "error",
+                                response && response.result ? response.result : "Could not load your complaints.");
+                            return;
+                        }
+                        $("#historyNotice").removeClass("error success").hide();
+                        if (!response.result.length) {
+                            $("#historyList").text("You have not submitted any complaints yet.");
+                            return;
+                        }
+                        response.result.forEach(function (item) {
+                            var $item = $("<div class='history-item'></div>");
+                            $item.append($("<strong></strong>").text("Ticket " + item.pdo_ticket_id));
+                            $item.append($("<div></div>").text("Status: " + complaintStatus(item)));
+                            $item.append($("<div></div>").text("Category: " + (item.issue_category || "")));
+                            $item.append($("<div></div>").text("Location: " + item.pdo_taluka + " / " + item.pdo_gram_panchayat));
+                            $item.append($("<div></div>").text("Submitted: " + (item.pdo_creation_date || "")));
+                            if (item.pdo_complaint_remarks) {
+                                $item.append($("<p></p>").text(item.pdo_complaint_remarks));
+                            }
+                            $("#historyList").append($item);
+                        });
+                    }).fail(function () {
+                        showNotice($("#historyNotice"), "error", "Could not load your complaints. Please try again.");
+                    });
+                }
+
+                function loadOptions(action, data, $select, placeholder) {
+                    $select.html("<option value=''>" + placeholder + "</option>");
+                    return $.getJSON("citizen", $.extend({action: action}, data || {})).then(function (response) {
+                        if (!response || !response.success) {
+                            throw new Error(response && response.result ? response.result : "Could not load options");
+                        }
+                        response.result.forEach(function (value) {
+                            $select.append($("<option></option>").val(value).text(value));
+                        });
+                    });
+                }
+
+                loadOptions("talukas", {}, $("#taluka"), "Select Taluka")
+                    .fail(function () { $("#taluka").html("<option value=''>Unable to load Talukas</option>"); });
+                loadOptions("categories", {}, $("#category"), "Select category")
+                    .fail(function () { $("#category").html("<option value=''>Unable to load categories</option>"); });
+
+                setAuthMode("login");
+                $.getJSON("citizen", {action: "session"}).done(function (response) {
+                    if (!response || !response.success) {
+                        showNotice($("#accountNotice"), "error",
+                            response && response.result ? response.result : "Could not start a citizen session.");
+                        return;
+                    }
+                    updateAuthenticatedState(response.result);
+                }).fail(function () {
+                    showNotice($("#accountNotice"), "error", "Could not connect to the citizen service. Please refresh the page.");
+                });
+
+                $("#authModeToggle").on("click", function () {
+                    setAuthMode(authMode === "login" ? "signup" : "login");
+                });
+
+                $("#accountForm").on("submit", function (event) {
+                    event.preventDefault();
+                    var $button = $("#authSubmit").prop("disabled", true);
+                    $.ajax({
+                        url: "citizen",
+                        type: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify({
+                            action: authMode,
+                            csrfToken: csrfToken,
+                            name: $("#authName").val().trim(),
+                            phone: $("#authPhone").val().trim(),
+                            password: $("#authPassword").val()
+                        })
+                    }).done(function (response) {
+                        if (!response || !response.success) {
+                            showNotice($("#accountNotice"), "error",
+                                response && response.result ? response.result : "Could not sign in.");
+                            return;
+                        }
+                        $("#accountForm")[0].reset();
+                        setAuthMode("login");
+                        updateAuthenticatedState(response.result);
+                    }).fail(function (xhr) {
+                        var response = xhr.responseJSON;
+                        showNotice($("#accountNotice"), "error",
+                            response && response.result ? response.result : "Could not sign in. Please try again.");
+                    }).always(function () {
+                        $button.prop("disabled", false);
+                    });
+                });
+
+                $("#logoutButton").on("click", function () {
+                    $.ajax({
+                        url: "citizen",
+                        type: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify({action: "logout", csrfToken: csrfToken})
+                    }).done(function (response) {
+                        if (response && response.success) {
+                            updateAuthenticatedState(response.result);
+                            setAuthMode("login");
+                        } else {
+                            showNotice($("#accountNotice"), "error",
+                                response && response.result ? response.result : "Could not sign out.");
+                        }
+                    }).fail(function () {
+                        showNotice($("#accountNotice"), "error", "Could not sign out. Please refresh the page.");
+                    });
+                });
+
+                $("#taluka").on("change", function () {
+                    var taluka = $(this).val();
+                    $("#gramPanchayat").prop("disabled", true);
+                    if (!taluka) {
+                        $("#gramPanchayat").html("<option value=''>Select Taluka first</option>");
+                        return;
+                    }
+                    loadOptions("villages", {taluka: taluka}, $("#gramPanchayat"), "Select Gram Panchayat")
+                        .then(function () { $("#gramPanchayat").prop("disabled", false); })
+                        .fail(function () { $("#gramPanchayat").html("<option value=''>Unable to load Gram Panchayats</option>"); });
+                });
+
+                $("#complaintForm").on("submit", function (event) {
+                    event.preventDefault();
+                    var $button = $("#submitButton").prop("disabled", true);
+                    var $notice = $("#submitNotice").removeClass("error success").hide();
+                    var body = new FormData(this);
+                    body.append("action", "submit");
+                    body.set("csrfToken", csrfToken);
+                    $.ajax({
+                        url: "citizen",
+                        type: "POST",
+                        data: body,
+                        processData: false,
+                        contentType: false
+                    }).done(function (response) {
+                        if (!response || !response.success) {
+                            $notice.addClass("error").text(response && response.result ? response.result : "Could not register complaint.").show();
+                            return;
+                        }
+                        var result = response.result;
+                        var html = $("<div></div>");
+                        html.append($("<strong></strong>").text("Complaint registered successfully."));
+                        html.append($("<span class='credential'></span>").text("Ticket: " + result.ticketId));
+                        html.append($("<div></div>").text("Find this complaint in My complaints while signed in."));
+                        if (result.attachmentWarning) {
+                            html.append($("<div></div>").text(result.attachmentWarning));
+                        }
+                        $notice.addClass("success").empty().append(html).show();
+                        $("#complaintForm")[0].reset();
+                        $("#name").val(citizenAccount.name);
+                        $("#phone").val(citizenAccount.phone);
+                        $("#gramPanchayat").prop("disabled", true).html("<option value=''>Select Taluka first</option>");
+                        loadHistory();
+                    }).fail(function (xhr) {
+                        var response = xhr.responseJSON;
+                        $notice.addClass("error").text(response && response.result ? response.result : "Could not register complaint. Please try again.").show();
+                    }).always(function () {
+                        $button.prop("disabled", false);
+                    });
+                });
+
+                $("#statusForm").on("submit", function (event) {
+                    event.preventDefault();
+                    var $notice = $("#statusNotice").removeClass("error success").hide();
+                    $.ajax({
+                        url: "citizen",
+                        type: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify({
+                            action: "status",
+                            ticketId: $("#statusTicket").val().trim(),
+                            accessCode: $("#accessCode").val().trim()
+                        })
+                    }).done(function (response) {
+                        if (!response || !response.success) {
+                            $notice.addClass("error").text(response && response.result ? response.result : "Could not find that complaint.").show();
+                            return;
+                        }
+                        var item = response.result;
+                        var html = $("<div></div>");
+                        html.append($("<strong></strong>").text("Ticket " + item.pdo_ticket_id));
+                        html.append($("<ul class='status-list'></ul>")
+                            .append($("<li></li>").text("Category: " + item.issue_category))
+                            .append($("<li></li>").text("Status: " + complaintStatus(item)))
+                            .append($("<li></li>").text("Submitted: " + item.pdo_creation_date))
+                            .append($("<li></li>").text("Assigned PDO: " + (item.pdo_pdo_assigned || "Not assigned yet"))));
+                        $notice.addClass("success").empty().append(html).show();
+                    }).fail(function (xhr) {
+                        var response = xhr.responseJSON;
+                        $notice.addClass("error").text(response && response.result ? response.result : "Could not check status. Please try again.").show();
+                    });
+                });
+            });
+        </script>
+    </body>
+</html>

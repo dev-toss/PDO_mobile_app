@@ -1,0 +1,650 @@
+package com.sampark;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.sql.CallableStatement;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.Arrays;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import javax.servlet.ServletException;
+import javax.servlet.annotation.MultipartConfig;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import javax.servlet.http.Part;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+@MultipartConfig(
+        maxFileSize = 10 * 1024 * 1024,
+        maxRequestSize = 25 * 1024 * 1024
+)
+public class CitizenComplaintServlet extends HttpServlet {
+
+    private static final long serialVersionUID = 1L;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final int PASSWORD_ITERATIONS = 210000;
+    private static final int PASSWORD_SALT_BYTES = 16;
+    private static final int PASSWORD_HASH_BYTES = 32;
+    private static final String SESSION_ACCOUNT_ID = "citizenAccountId";
+    private static final String SESSION_CSRF_TOKEN = "citizenCsrfToken";
+    private static final byte[] DUMMY_PASSWORD_SALT = new byte[PASSWORD_SALT_BYTES];
+
+    private static final Map<String, String> ALLOWED_MEDIA_TYPES = new HashMap<String, String>();
+
+    static {
+        ALLOWED_MEDIA_TYPES.put("image/jpeg", ".jpg");
+        ALLOWED_MEDIA_TYPES.put("image/png", ".png");
+        ALLOWED_MEDIA_TYPES.put("image/webp", ".webp");
+        ALLOWED_MEDIA_TYPES.put("audio/webm", ".webm");
+        ALLOWED_MEDIA_TYPES.put("audio/wav", ".wav");
+        ALLOWED_MEDIA_TYPES.put("audio/x-wav", ".wav");
+        ALLOWED_MEDIA_TYPES.put("audio/mpeg", ".mp3");
+        ALLOWED_MEDIA_TYPES.put("audio/mp4", ".m4a");
+        ALLOWED_MEDIA_TYPES.put("audio/ogg", ".ogg");
+        ALLOWED_MEDIA_TYPES.put("audio/3gpp", ".3gp");
+    }
+
+    private static final class CitizenAccount {
+        private final long id;
+        private final String phone;
+        private final String name;
+        private final byte[] salt;
+        private final byte[] passwordHash;
+        private final int passwordIterations;
+
+        private CitizenAccount(long id, String phone, String name, byte[] salt,
+                byte[] passwordHash, int passwordIterations) {
+            this.id = id;
+            this.phone = phone;
+            this.name = name;
+            this.salt = salt;
+            this.passwordHash = passwordHash;
+            this.passwordIterations = passwordIterations;
+        }
+    }
+
+    private JSONObject response(boolean success, Object result) {
+        JSONObject json = new JSONObject();
+        json.put("success", success);
+        json.put("result", result);
+        return json;
+    }
+
+    private void writeJson(HttpServletResponse response, JSONObject json) throws IOException {
+        response.setContentType("application/json;charset=UTF-8");
+        response.setCharacterEncoding("UTF-8");
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.getWriter().print(json.toString());
+    }
+
+    private JSONObject runLookup(String action, String taluka) throws Exception {
+        String sql;
+        if ("talukas".equals(action)) {
+            sql = "SELECT DISTINCT pdo_taluka AS label "
+                    + "FROM pdo_village_data_new "
+                    + "WHERE pdo_enabled = '1' AND pdo_taluka <> '' "
+                    + "ORDER BY pdo_taluka";
+        } else if ("villages".equals(action)) {
+            if (taluka.isEmpty()) {
+                return response(false, "Taluka is required");
+            }
+            sql = "SELECT DISTINCT pdo_gram_panchayat AS label "
+                    + "FROM pdo_village_data_new "
+                    + "WHERE pdo_enabled = '1' AND pdo_taluka = ? "
+                    + "AND pdo_gram_panchayat <> '' ORDER BY pdo_gram_panchayat";
+        } else if ("categories".equals(action)) {
+            sql = "SELECT DISTINCT gn_text AS label FROM general_setting "
+                    + "WHERE gn_type = 'CATEGORY' ORDER BY gn_text";
+        } else {
+            return response(false, "Unknown lookup");
+        }
+
+        try (Connection conn = Config.getConnection()) {
+            if (conn == null) {
+                throw new IllegalStateException("Database connection unavailable");
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                if ("villages".equals(action)) {
+                    stmt.setString(1, taluka);
+                }
+                try (ResultSet rs = stmt.executeQuery()) {
+                    JSONArray rows = new JSONArray();
+                    while (rs.next()) {
+                        rows.put(rs.getString("label"));
+                    }
+                    return response(true, rows);
+                }
+            }
+        }
+    }
+
+    private JSONObject createComplaint(HttpServletRequest request) throws Exception {
+        if (!"submit".equals(value(request, "action"))) {
+            return response(false, "Unknown complaint action");
+        }
+        HttpSession session = request.getSession(false);
+        if (!hasValidCsrfToken(session, value(request, "csrfToken"))) {
+            return response(false, "Your session expired. Sign in again and retry.");
+        }
+        CitizenAccount account = getAuthenticatedAccount(session);
+        if (account == null) {
+            return response(false, "Sign in before submitting a complaint");
+        }
+        String phone = account.phone;
+        String name = account.name;
+        String taluka = value(request, "taluka");
+        String gramPanchayat = value(request, "gramPanchayat");
+        String category = value(request, "category");
+        String description = value(request, "description");
+
+        if (!phone.matches("[0-9]{10}")) {
+            return response(false, "Enter a valid 10-digit mobile number");
+        }
+        if (name.isEmpty() || name.length() > 200) {
+            return response(false, "Enter your name (up to 200 characters)");
+        }
+        if (taluka.isEmpty() || gramPanchayat.isEmpty() || category.isEmpty()) {
+            return response(false, "Select Taluka, Gram Panchayat and category");
+        }
+        if (description.isEmpty() || description.length() > 2000) {
+            return response(false, "Enter complaint details (up to 2000 characters)");
+        }
+
+        List<Part> attachmentParts = getAttachments(request);
+        byte[] tokenBytes = new byte[32];
+        SECURE_RANDOM.nextBytes(tokenBytes);
+        String accessCode = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
+        String tokenHash = sha256(accessCode);
+
+        String ticketId;
+        try (Connection conn = Config.getConnection()) {
+            if (conn == null) {
+                throw new IllegalStateException("Database connection unavailable");
+            }
+            try (CallableStatement stmt = conn.prepareCall(
+                    "{call sp_citizen_complaint_create_for_account(?,?,?,?,?,?,?,?)}")) {
+                stmt.setString(1, phone);
+                stmt.setString(2, name);
+                stmt.setString(3, taluka);
+                stmt.setString(4, gramPanchayat);
+                stmt.setString(5, category);
+                stmt.setString(6, description);
+                stmt.setString(7, tokenHash);
+                stmt.setLong(8, account.id);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalStateException("Complaint procedure returned no ticket");
+                    }
+                    ticketId = rs.getString("ticket_id");
+                }
+            }
+        }
+
+        String attachmentWarning = saveAndAttachFiles(attachmentParts, ticketId);
+        JSONObject result = new JSONObject();
+        result.put("ticketId", ticketId);
+        result.put("attachmentWarning", attachmentWarning);
+        return response(true, result);
+    }
+
+    private List<Part> getAttachments(HttpServletRequest request) throws IOException, ServletException {
+        List<Part> attachments = new ArrayList<Part>();
+        Collection<Part> parts = request.getParts();
+        long totalSize = 0;
+        for (Part part : parts) {
+            if (!"attachments".equals(part.getName()) || part.getSize() == 0) {
+                continue;
+            }
+            String contentType = part.getContentType();
+            String normalizedType = contentType == null
+                    ? "" : contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
+            if (!ALLOWED_MEDIA_TYPES.containsKey(normalizedType)) {
+                throw new IllegalArgumentException("Only image and audio attachments are supported");
+            }
+            totalSize += part.getSize();
+            attachments.add(part);
+        }
+        if (attachments.size() > 4) {
+            throw new IllegalArgumentException("Attach no more than four files");
+        }
+        if (totalSize > 20 * 1024 * 1024) {
+            throw new IllegalArgumentException("Attachments must total no more than 20 MB");
+        }
+        return attachments;
+    }
+
+    private String saveAndAttachFiles(List<Part> attachments, String ticketId) {
+        if (attachments.isEmpty()) {
+            return "";
+        }
+
+        List<String> storedPaths = new ArrayList<String>();
+        File ticketDir = new File(Config.Upload_path, ticketId);
+        try {
+            if (!ticketDir.exists() && !ticketDir.mkdirs() && !ticketDir.exists()) {
+                throw new IOException("Could not create ticket attachment directory");
+            }
+
+            for (Part part : attachments) {
+                String contentType = part.getContentType().toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
+                String fileName = UUID.randomUUID().toString().replace("-", "")
+                        + ALLOWED_MEDIA_TYPES.get(contentType);
+                try (InputStream input = part.getInputStream()) {
+                    Files.copy(input, Paths.get(ticketDir.getAbsolutePath(), fileName));
+                }
+                storedPaths.add(ticketId + "/" + fileName);
+            }
+
+            String paths = String.join(",", storedPaths);
+            try (Connection conn = Config.getConnection()) {
+                if (conn == null) {
+                    throw new IllegalStateException("Database connection unavailable");
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "UPDATE pdo_crm_data SET pdo_file_paths = ? WHERE pdo_ticket_id = ?")) {
+                    stmt.setString(1, paths);
+                    stmt.setString(2, ticketId);
+                    if (stmt.executeUpdate() != 1) {
+                        throw new IllegalStateException("Could not associate attachments with complaint");
+                    }
+                }
+            }
+            return "";
+        } catch (Exception e) {
+            for (String relativePath : storedPaths) {
+                try {
+                    Files.deleteIfExists(Paths.get(Config.Upload_path, relativePath));
+                } catch (IOException cleanupError) {
+                    Config.log("Could not remove incomplete citizen attachment: "
+                            + Config.getStackTrace(cleanupError));
+                }
+            }
+            Config.log("Citizen complaint attachment failure for ticket " + ticketId + ": "
+                    + Config.getStackTrace(e));
+            return "Complaint registered, but attachments could not be saved. Please contact support and provide your ticket number.";
+        }
+    }
+
+    private JSONObject lookupStatus(JSONObject request) throws Exception {
+        String ticketId = request.optString("ticketId", "").trim();
+        String accessCode = request.optString("accessCode", "").trim();
+        if (!ticketId.matches("[0-9]{12}") || !accessCode.matches("[A-Za-z0-9_-]{40,50}")) {
+            return response(false, "Enter the ticket number and access code exactly as provided");
+        }
+
+        try (Connection conn = Config.getConnection()) {
+            if (conn == null) {
+                throw new IllegalStateException("Database connection unavailable");
+            }
+            try (CallableStatement stmt = conn.prepareCall(
+                    "{call sp_citizen_complaint_status(?,?)}")) {
+                stmt.setString(1, ticketId);
+                stmt.setString(2, sha256(accessCode));
+                try (ResultSet rs = stmt.executeQuery()) {
+                    if (!rs.next()) {
+                        return response(false, "No citizen complaint matched that ticket number and access code");
+                    }
+                    ResultSetMetaData metadata = rs.getMetaData();
+                    JSONObject complaint = new JSONObject();
+                    for (int i = 1; i <= metadata.getColumnCount(); i++) {
+                        String value = rs.getString(i);
+                        complaint.put(metadata.getColumnLabel(i), value == null ? "" : value);
+                    }
+                    return response(true, complaint);
+                }
+            }
+        }
+    }
+
+    private String value(HttpServletRequest request, String name) {
+        String value = request.getParameter(name);
+        return value == null ? "" : value.trim();
+    }
+
+    private JSONObject sessionState(HttpServletRequest request) throws Exception {
+        HttpSession session = request.getSession(true);
+        JSONObject state = new JSONObject();
+        state.put("csrfToken", getCsrfToken(session));
+        CitizenAccount account = getAuthenticatedAccount(session);
+        state.put("authenticated", account != null);
+        if (account != null) {
+            state.put("account", accountDetails(account));
+        }
+        return response(true, state);
+    }
+
+    private JSONObject accountDetails(CitizenAccount account) {
+        JSONObject details = new JSONObject();
+        details.put("phone", account.phone);
+        details.put("name", account.name);
+        return details;
+    }
+
+    private JSONObject accountHistory(HttpServletRequest request) throws Exception {
+        CitizenAccount account = getAuthenticatedAccount(request.getSession(false));
+        if (account == null) {
+            return response(false, "Sign in to view your complaints");
+        }
+
+        String sql = "SELECT pdo_ticket_id, issue_category, pdo_taluka, "
+                + "pdo_gram_panchayat, pdo_complaint_remarks, pdo_creation_date, "
+                + "pdo_current_status, pdo_complaint_status, pdo_pdo_assigned "
+                + "FROM pdo_crm_data WHERE pdo_citizen_account_id = ? "
+                + "AND pdo_submission_source = 'CITIZEN' "
+                + "ORDER BY pdo_creation_date DESC LIMIT 50";
+        try (Connection conn = Config.getConnection()) {
+            if (conn == null) {
+                throw new IllegalStateException("Database connection unavailable");
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                stmt.setLong(1, account.id);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    JSONArray complaints = new JSONArray();
+                    while (rs.next()) {
+                        JSONObject complaint = new JSONObject();
+                        ResultSetMetaData metadata = rs.getMetaData();
+                        for (int i = 1; i <= metadata.getColumnCount(); i++) {
+                            String value = rs.getString(i);
+                            complaint.put(metadata.getColumnLabel(i), value == null ? "" : value);
+                        }
+                        complaints.put(complaint);
+                    }
+                    return response(true, complaints);
+                }
+            }
+        }
+    }
+
+    private JSONObject accountAction(HttpServletRequest request, JSONObject body) throws Exception {
+        String action = body.optString("action", "");
+        HttpSession session = request.getSession(false);
+        if (!hasValidCsrfToken(session, body.optString("csrfToken", ""))) {
+            return response(false, "Your session expired. Refresh the page and retry.");
+        }
+
+        if ("signup".equals(action)) {
+            return signUp(request, body);
+        }
+        if ("login".equals(action)) {
+            return logIn(request, body);
+        }
+        if ("logout".equals(action)) {
+            session.invalidate();
+            return sessionState(request);
+        }
+        return response(false, "Unknown account action");
+    }
+
+    private JSONObject signUp(HttpServletRequest request, JSONObject body) throws Exception {
+        String phone = body.optString("phone", "").trim();
+        String name = body.optString("name", "").trim();
+        String password = body.optString("password", "");
+        if (!phone.matches("[0-9]{10}")) {
+            return response(false, "Enter a valid 10-digit mobile number");
+        }
+        if (name.isEmpty() || name.length() > 200) {
+            return response(false, "Enter your name (up to 200 characters)");
+        }
+        if (password.length() < 8 || password.length() > 128) {
+            return response(false, "Password must be between 8 and 128 characters");
+        }
+
+        byte[] salt = new byte[PASSWORD_SALT_BYTES];
+        SECURE_RANDOM.nextBytes(salt);
+        byte[] passwordHash = hashPassword(password, salt, PASSWORD_ITERATIONS);
+        String sql = "INSERT INTO pdo_citizen_account "
+                + "(phone_number, full_name, password_salt, password_hash, password_iterations) "
+                + "VALUES (?, ?, ?, ?, ?)";
+        try (Connection conn = Config.getConnection()) {
+            if (conn == null) {
+                throw new IllegalStateException("Database connection unavailable");
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+                stmt.setString(1, phone);
+                stmt.setString(2, name);
+                stmt.setBytes(3, salt);
+                stmt.setBytes(4, passwordHash);
+                stmt.setInt(5, PASSWORD_ITERATIONS);
+                stmt.executeUpdate();
+                try (ResultSet keys = stmt.getGeneratedKeys()) {
+                    if (!keys.next()) {
+                        throw new SQLException("Account insert returned no identifier");
+                    }
+                    CitizenAccount account = new CitizenAccount(keys.getLong(1), phone, name,
+                            salt, passwordHash, PASSWORD_ITERATIONS);
+                    return establishSession(request, account);
+                }
+            }
+        } catch (SQLException e) {
+            if ("23000".equals(e.getSQLState())) {
+                return response(false, "An account already exists for this mobile number. Sign in instead.");
+            }
+            throw e;
+        }
+    }
+
+    private JSONObject logIn(HttpServletRequest request, JSONObject body) throws Exception {
+        String phone = body.optString("phone", "").trim();
+        String password = body.optString("password", "");
+        if (!phone.matches("[0-9]{10}") || password.isEmpty() || password.length() > 128) {
+            return response(false, "Invalid mobile number or password");
+        }
+
+        CitizenAccount account = findAccountByPhone(phone);
+        byte[] expectedHash = account == null
+                ? hashPassword(password, DUMMY_PASSWORD_SALT, PASSWORD_ITERATIONS)
+                : hashPassword(password, account.salt, account.passwordIterations);
+        if (account == null || !MessageDigest.isEqual(account.passwordHash, expectedHash)) {
+            return response(false, "Invalid mobile number or password");
+        }
+        return establishSession(request, account);
+    }
+
+    private JSONObject establishSession(HttpServletRequest request, CitizenAccount account) {
+        request.changeSessionId();
+        HttpSession authenticatedSession = request.getSession(false);
+        authenticatedSession.setAttribute(SESSION_ACCOUNT_ID, Long.valueOf(account.id));
+        String csrfToken = createCsrfToken();
+        authenticatedSession.setAttribute(SESSION_CSRF_TOKEN, csrfToken);
+
+        JSONObject state = new JSONObject();
+        state.put("authenticated", true);
+        state.put("csrfToken", csrfToken);
+        state.put("account", accountDetails(account));
+        return response(true, state);
+    }
+
+    private CitizenAccount getAuthenticatedAccount(HttpSession session) throws SQLException {
+        if (session == null) {
+            return null;
+        }
+        Object accountId = session.getAttribute(SESSION_ACCOUNT_ID);
+        if (!(accountId instanceof Number)) {
+            return null;
+        }
+        return findAccountById(((Number) accountId).longValue());
+    }
+
+    private CitizenAccount findAccountByPhone(String phone) throws SQLException {
+        String sql = "SELECT id, phone_number, full_name, password_salt, password_hash, "
+                + "password_iterations FROM pdo_citizen_account WHERE phone_number = ?";
+        try (Connection conn = Config.getConnection()) {
+            if (conn == null) {
+                throw new IllegalStateException("Database connection unavailable");
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                stmt.setString(1, phone);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    return rs.next() ? readAccount(rs) : null;
+                }
+            }
+        }
+    }
+
+    private CitizenAccount findAccountById(long id) throws SQLException {
+        String sql = "SELECT id, phone_number, full_name, password_salt, password_hash, "
+                + "password_iterations FROM pdo_citizen_account WHERE id = ?";
+        try (Connection conn = Config.getConnection()) {
+            if (conn == null) {
+                throw new IllegalStateException("Database connection unavailable");
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                stmt.setLong(1, id);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    return rs.next() ? readAccount(rs) : null;
+                }
+            }
+        }
+    }
+
+    private CitizenAccount readAccount(ResultSet rs) throws SQLException {
+        return new CitizenAccount(
+                rs.getLong("id"),
+                rs.getString("phone_number"),
+                rs.getString("full_name"),
+                rs.getBytes("password_salt"),
+                rs.getBytes("password_hash"),
+                rs.getInt("password_iterations"));
+    }
+
+    private byte[] hashPassword(String password, byte[] salt, int iterations) throws Exception {
+        char[] passwordChars = password.toCharArray();
+        PBEKeySpec keySpec = new PBEKeySpec(passwordChars, salt, iterations, PASSWORD_HASH_BYTES * 8);
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(keySpec).getEncoded();
+        } finally {
+            keySpec.clearPassword();
+            Arrays.fill(passwordChars, '\0');
+        }
+    }
+
+    private String getCsrfToken(HttpSession session) {
+        Object token = session.getAttribute(SESSION_CSRF_TOKEN);
+        if (token instanceof String) {
+            return (String) token;
+        }
+        String newToken = createCsrfToken();
+        session.setAttribute(SESSION_CSRF_TOKEN, newToken);
+        return newToken;
+    }
+
+    private String createCsrfToken() {
+        byte[] token = new byte[32];
+        SECURE_RANDOM.nextBytes(token);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(token);
+    }
+
+    private boolean hasValidCsrfToken(HttpSession session, String providedToken) {
+        if (session == null || providedToken.isEmpty()) {
+            return false;
+        }
+        Object expectedToken = session.getAttribute(SESSION_CSRF_TOKEN);
+        return expectedToken instanceof String
+                && MessageDigest.isEqual(
+                        ((String) expectedToken).getBytes(StandardCharsets.UTF_8),
+                        providedToken.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String sha256(String value) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            hex.append(String.format("%02x", b & 0xff));
+        }
+        return hex.toString();
+    }
+
+    private JSONObject readJson(HttpServletRequest request) throws IOException {
+        StringBuilder body = new StringBuilder();
+        try (BufferedReader reader = request.getReader()) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                body.append(line);
+            }
+        }
+        return new JSONObject(body.toString());
+    }
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            String action = request.getParameter("action");
+            JSONObject result;
+            if ("session".equals(action)) {
+                result = sessionState(request);
+            } else if ("history".equals(action)) {
+                result = accountHistory(request);
+            } else {
+                result = runLookup(
+                        action,
+                        request.getParameter("taluka") == null ? "" : request.getParameter("taluka").trim());
+            }
+            writeJson(response, result);
+        } catch (Exception e) {
+            Config.log("Citizen lookup failed: " + Config.getStackTrace(e));
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            writeJson(response, response(false, "Could not load form options"));
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        request.setCharacterEncoding("UTF-8");
+        try {
+            JSONObject result;
+            if (request.getContentType() != null
+                    && request.getContentType().toLowerCase(Locale.ROOT).startsWith("application/json")) {
+                JSONObject body = readJson(request);
+                String action = body.optString("action", "");
+                result = "status".equals(action)
+                        ? lookupStatus(body) : accountAction(request, body);
+            } else {
+                result = createComplaint(request);
+            }
+            writeJson(response, result);
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            writeJson(response, response(false, e.getMessage()));
+        } catch (SQLException e) {
+            Config.log("Citizen complaint database error: " + Config.getStackTrace(e));
+            if ("45000".equals(e.getSQLState())) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                writeJson(response, response(false, e.getMessage()));
+            } else {
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                writeJson(response, response(false, "Could not complete the request. Please try again."));
+            }
+        } catch (Exception e) {
+            Config.log("Citizen complaint request failed: " + Config.getStackTrace(e));
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            writeJson(response, response(false, "Could not complete the request. Please try again."));
+        }
+    }
+}
