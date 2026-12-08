@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../app_config.dart';
+
+const _filePickerChannel = MethodChannel('pdo.crm/file_picker');
 
 const _datePlaceholderScript = r'''
 (function () {
@@ -53,9 +56,14 @@ const _datePlaceholderScript = r'''
 ''';
 
 class AgentPortalScreen extends StatefulWidget {
-  const AgentPortalScreen({super.key, this.uri});
+  const AgentPortalScreen({
+    super.key,
+    this.uri,
+    this.useAgentUriWhenMissing = true,
+  });
 
   final Uri? uri;
+  final bool useAgentUriWhenMissing;
 
   @override
   State<AgentPortalScreen> createState() => _AgentPortalScreenState();
@@ -71,7 +79,9 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    _uri = widget.uri ?? AppConfig.agentUri;
+    _uri =
+        widget.uri ??
+        (widget.useAgentUriWhenMissing ? AppConfig.agentUri : null);
     final uri = _uri;
     if (uri != null) {
       _controller = WebViewController();
@@ -88,6 +98,10 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
   Future<void> _configureAndLoad(Uri uri) async {
     try {
       await _controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      final platformController = _controller.platform;
+      if (platformController is AndroidWebViewController) {
+        await platformController.setOnShowFileSelector(_selectFiles);
+      }
       await _controller.setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
@@ -110,7 +124,7 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
                   FlutterErrorDetails(
                     exception: error,
                     stack: stackTrace,
-                    library: 'agent portal WebView',
+                    library: 'CRM portal WebView',
                     context: ErrorDescription(
                       'while adding date filter placeholders',
                     ),
@@ -148,10 +162,23 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Could not load the agent page: $error';
+          _errorMessage = 'Could not load the page: $error';
         });
       }
     }
+  }
+
+  Future<List<String>> _selectFiles(FileSelectorParams params) async {
+    if (params.mode == FileSelectorMode.save) return const [];
+
+    final selectedFiles = await _filePickerChannel.invokeListMethod<String>(
+      'pickFiles',
+      {
+        'allowMultiple': params.mode == FileSelectorMode.openMultiple,
+        'acceptTypes': params.acceptTypes,
+      },
+    );
+    return selectedFiles ?? const [];
   }
 
   Future<void> _retry() async {
@@ -168,7 +195,7 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Could not load the agent page: $error';
+          _errorMessage = 'Could not load the page: $error';
         });
       }
     }
@@ -193,15 +220,15 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
           child: uri == null
               ? const _PortalMessage(
                   icon: Icons.link_off,
-                  title: 'Agent URL is invalid',
+                  title: 'Portal URL is invalid',
                   message:
-                      'Set AGENT_WEB_URL to an HTTPS address or the configured '
-                      'agent server address, then restart the app.',
+                      'Use an HTTPS address or the configured PDO server '
+                      'address, then restart the app.',
                 )
               : _errorMessage != null
               ? _PortalMessage(
                   icon: Icons.cloud_off,
-                  title: 'Unable to open agent page',
+                  title: 'Unable to open portal',
                   message: _errorMessage!,
                   onRetry: _retry,
                 )
@@ -221,7 +248,7 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
                         shape: const CircleBorder(),
                         child: IconButton(
                           onPressed: _retry,
-                          tooltip: 'Reload agent page',
+                          tooltip: 'Reload page',
                           icon: const Icon(Icons.refresh),
                         ),
                       ),

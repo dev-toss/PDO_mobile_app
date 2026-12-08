@@ -108,11 +108,11 @@ class HomeScreen extends StatelessWidget {
             _accessCard(
               context: context,
               icon: Icons.person_outline,
-              title: 'Citizen services',
+              title: 'Citizen complaint portal',
               description:
-                  'Create a complaint, add demo evidence, and track its '
-                  'progress in English or Kannada.',
-              buttonText: 'Start citizen demo',
+                  'Register a complaint directly in the PDO CRM and track it '
+                  'with your ticket number and private access code.',
+              buttonText: 'Open citizen portal',
               buttonKey: const ValueKey('open-citizen'),
               onPressed: () => Navigator.of(context).pushNamed('/citizen'),
             ),
@@ -138,8 +138,7 @@ class HomeScreen extends StatelessWidget {
               context: context,
               icon: Icons.dashboard_outlined,
               title: 'Agent dashboard',
-              description:
-                  'Open the agent dashboard inside the app.',
+              description: 'Open the agent dashboard inside the app.',
               buttonText: 'Open agent dashboard',
               outlined: true,
               onPressed: () {
@@ -147,6 +146,7 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => AgentPortalScreen(
                       uri: AppConfig.agentDashboardUri,
+                      useAgentUriWhenMissing: false,
                     ),
                   ),
                 );
@@ -157,8 +157,7 @@ class HomeScreen extends StatelessWidget {
               context: context,
               icon: Icons.account_balance_outlined,
               title: 'Nodal Officer dashboard',
-              description:
-                  'Open the Nodal Officer dashboard inside the app.',
+              description: 'Open the Nodal Officer dashboard inside the app.',
               buttonText: 'Open Nodal Officer dashboard',
               outlined: true,
               onPressed: () {
@@ -166,6 +165,7 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => AgentPortalScreen(
                       uri: AppConfig.nodalDashboardUri,
+                      useAgentUriWhenMissing: false,
                     ),
                   ),
                 );
@@ -184,6 +184,83 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => AgentPortalScreen(
                       uri: AppConfig.ceoDashboardUri,
+                      useAgentUriWhenMissing: false,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _accessCard(
+              context: context,
+              icon: Icons.account_balance_outlined,
+              title: 'EO dashboard',
+              description: 'Open the EO dashboard inside the app.',
+              buttonText: 'Open EO dashboard',
+              outlined: true,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AgentPortalScreen(
+                      uri: AppConfig.eoDashboardUri,
+                      useAgentUriWhenMissing: false,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _accessCard(
+              context: context,
+              icon: Icons.account_tree_outlined,
+              title: 'PDO dashboard',
+              description: 'Open the PDO dashboard inside the app.',
+              buttonText: 'Open PDO dashboard',
+              outlined: true,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AgentPortalScreen(
+                      uri: AppConfig.pdoDashboardUri,
+                      useAgentUriWhenMissing: false,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _accessCard(
+              context: context,
+              icon: Icons.manage_accounts_outlined,
+              title: 'User Master',
+              description: 'Manage user and officer assignments.',
+              buttonText: 'Open User Master',
+              outlined: true,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AgentPortalScreen(
+                      uri: AppConfig.userMasterUri,
+                      useAgentUriWhenMissing: false,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _accessCard(
+              context: context,
+              icon: Icons.timer_outlined,
+              title: 'SLA Master',
+              description: 'Manage service-level agreement settings.',
+              buttonText: 'Open SLA Master',
+              outlined: true,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AgentPortalScreen(
+                      uri: AppConfig.slaMasterUri,
+                      useAgentUriWhenMissing: false,
                     ),
                   ),
                 );
@@ -191,8 +268,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Citizen screens are a local UI demo. Aadhaar, OTP, location, '
-              'photos, audio, and complaint submission do not use live services.',
+              'Aadhaar authentication is not required to submit a complaint.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),

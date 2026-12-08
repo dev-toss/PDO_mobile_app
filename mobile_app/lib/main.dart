@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'screens/citizen_flow_screen.dart';
+import 'app_config.dart';
+import 'screens/agent_portal_screen.dart';
 import 'screens/home_screen.dart';
 
 void main() {
@@ -96,7 +97,12 @@ class PdoCrmApp extends StatelessWidget {
       darkTheme: _theme(dark: true),
       themeMode: ThemeMode.system,
       home: const HomeScreen(),
-      routes: {'/citizen': (_) => const CitizenFlowScreen()},
+      routes: {
+        '/citizen': (_) => AgentPortalScreen(
+          uri: AppConfig.citizenPortalUri,
+          useAgentUriWhenMissing: false,
+        ),
+      },
     );
   }
 }
