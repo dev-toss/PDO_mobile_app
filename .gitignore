@@ -1,4 +1,30 @@
-/nbproject
-/src
-/web
-/build.xml
+# Java/NetBeans build output
+/build/
+/nbbuild/
+/nbdist/
+/dist/
+/target/
+/nbproject/private/
+
+# Do not ignore application source directories such as src/ or web/.
+
+# Java local configuration and secrets
+/src/java/db.properties
+*.local.properties
+*.log
+*.class
+
+# Packaged artifacts
+*.war
+*.ear
+
+# IDE and operating-system files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
