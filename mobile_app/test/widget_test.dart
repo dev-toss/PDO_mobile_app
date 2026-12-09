@@ -38,9 +38,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const PdoCrmApp());
 
-    expect(find.text('Karnataka PDO CRM'), findsOneWidget);
-    expect(find.text('Citizen complaint portal'), findsOneWidget);
-    expect(find.text('Open citizen portal'), findsOneWidget);
+    expect(find.text('PDO CRM'), findsOneWidget);
+    expect(find.text('I am a citizen'), findsOneWidget);
+    await tester.tap(find.text('I am an officer'));
+    await tester.pumpAndSettle();
     expect(find.text('Open agent portal'), findsOneWidget);
     expect(find.text('Open agent dashboard'), findsOneWidget);
     expect(find.text('Open Nodal Officer dashboard'), findsOneWidget);

@@ -1,10 +1,153 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_config.dart';
 import 'agent_portal_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool kannada = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = scheme.onPrimary;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (ThemeData.estimateBrightnessForColor(scheme.primary) == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        body: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [scheme.primary, Color.lerp(scheme.primary, foreground, 0.10)!],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 16,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            color: scheme.secondary,
+                            borderRadius: BorderRadius.circular(23),
+                          ),
+                          child: Icon(
+                            Icons.account_balance,
+                            size: 40,
+                            color: scheme.onSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'PDO CRM',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: foreground,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        kannada
+                            ? 'ಗ್ರಾಮದ ದೂರುಗಳನ್ನು ಸಲ್ಲಿಸಿ ಮತ್ತು ಪರಿಹರಿಸಿ'
+                            : 'Raise and resolve village complaints',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: foreground, fontSize: 14),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        kannada
+                            ? 'ಕರ್ನಾಟಕ ಪಂಚಾಯತ್ ರಾಜ್ · v3.0'
+                            : 'Karnataka Panchayat Raj · v3.0',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: foreground,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 40),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: foreground,
+                          foregroundColor: scheme.primary,
+                          shape: shape,
+                          minimumSize: const Size(0, 48),
+                        ),
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed('/citizen'),
+                        child: Text(kannada ? 'ನಾನು ನಾಗರಿಕ' : 'I am a citizen'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: foreground,
+                          shape: shape,
+                          side: BorderSide(color: foreground),
+                          minimumSize: const Size(0, 48),
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const _OfficerScreen(),
+                          ),
+                        ),
+                        child: Text(
+                          kannada ? 'ನಾನು ಅಧಿಕಾರಿ' : 'I am an officer',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: foreground),
+                        onPressed: () => setState(() => kannada = !kannada),
+                        child: Text(
+                          kannada ? 'English' : 'ಕನ್ನಡ',
+                          style: TextStyle(
+                            decoration: TextDecoration.underline,
+                            decorationColor: foreground,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OfficerScreen extends StatelessWidget {
+  const _OfficerScreen();
 
   Widget _accessCard({
     required BuildContext context,
@@ -70,7 +213,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gram Complaint App'),
+        title: const Text('Officer portals'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
           child: ColoredBox(
@@ -83,40 +226,6 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const SizedBox(height: 12),
-            Icon(
-              Icons.account_balance,
-              size: 56,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Karnataka PDO CRM',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'ಗ್ರಾಮ ದೂರು',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18),
-            ),
-            const SizedBox(height: 22),
-            _accessCard(
-              context: context,
-              icon: Icons.person_outline,
-              title: 'Citizen complaint portal',
-              description:
-                  'Register a complaint directly in the PDO CRM and track it '
-                  'with your ticket number and private access code.',
-              buttonText: 'Open citizen portal',
-              buttonKey: const ValueKey('open-citizen'),
-              onPressed: () => Navigator.of(context).pushNamed('/citizen'),
-            ),
-            const SizedBox(height: 12),
             _accessCard(
               context: context,
               icon: Icons.assignment_ind_outlined,
@@ -265,12 +374,6 @@ class HomeScreen extends StatelessWidget {
                   ),
                 );
               },
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Aadhaar authentication is not required to submit a complaint.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
