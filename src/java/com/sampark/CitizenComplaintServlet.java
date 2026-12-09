@@ -290,37 +290,6 @@ public class CitizenComplaintServlet extends HttpServlet {
         }
     }
 
-    private JSONObject lookupStatus(JSONObject request) throws Exception {
-        String ticketId = request.optString("ticketId", "").trim();
-        String accessCode = request.optString("accessCode", "").trim();
-        if (!ticketId.matches("[0-9]{12}") || !accessCode.matches("[A-Za-z0-9_-]{40,50}")) {
-            return response(false, "Enter the ticket number and access code exactly as provided");
-        }
-
-        try (Connection conn = Config.getConnection()) {
-            if (conn == null) {
-                throw new IllegalStateException("Database connection unavailable");
-            }
-            try (CallableStatement stmt = conn.prepareCall(
-                    "{call sp_citizen_complaint_status(?,?)}")) {
-                stmt.setString(1, ticketId);
-                stmt.setString(2, sha256(accessCode));
-                try (ResultSet rs = stmt.executeQuery()) {
-                    if (!rs.next()) {
-                        return response(false, "No citizen complaint matched that ticket number and access code");
-                    }
-                    ResultSetMetaData metadata = rs.getMetaData();
-                    JSONObject complaint = new JSONObject();
-                    for (int i = 1; i <= metadata.getColumnCount(); i++) {
-                        String value = rs.getString(i);
-                        complaint.put(metadata.getColumnLabel(i), value == null ? "" : value);
-                    }
-                    return response(true, complaint);
-                }
-            }
-        }
-    }
-
     private String value(HttpServletRequest request, String name) {
         String value = request.getParameter(name);
         return value == null ? "" : value.trim();
@@ -622,9 +591,7 @@ public class CitizenComplaintServlet extends HttpServlet {
             if (request.getContentType() != null
                     && request.getContentType().toLowerCase(Locale.ROOT).startsWith("application/json")) {
                 JSONObject body = readJson(request);
-                String action = body.optString("action", "");
-                result = "status".equals(action)
-                        ? lookupStatus(body) : accountAction(request, body);
+                result = accountAction(request, body);
             } else {
                 result = createComplaint(request);
             }

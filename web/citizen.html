@@ -66,7 +66,6 @@
             .notice.error { display: block; color: var(--danger); background: #fef3f2; }
             .notice.success { display: block; color: var(--success); background: #ecfdf3; }
             .credential { display: block; padding: 10px; margin: 5px 0; border-radius: 5px; background: #fff; color: var(--ink); overflow-wrap: anywhere; font-family: monospace; }
-            .status-list { margin: 8px 0 0; padding-left: 18px; line-height: 1.7; }
             .history-item { padding: 14px 0; border-top: 1px solid var(--border); }
             .history-item:first-child { border-top: 0; }
             .inline-button { margin-top: 8px; }
@@ -114,7 +113,7 @@
 
             <section id="complaintCard" class="card" style="display:none">
                 <h1>Register a complaint</h1>
-                <p>Submit directly to the PDO CRM. Aadhaar is not required. Your location is used to route the complaint to its mapped Nodal Officer. Your new complaint will appear in your account history.</p>
+                <p>Your Taluka and Gram Panchayat determine which PDO receives your complaint. After submission, you can track it in your account history.</p>
                 <form id="complaintForm">
                     <div class="grid">
                         <div class="field">
@@ -157,25 +156,6 @@
                 <h2>My complaints</h2>
                 <div id="historyNotice" class="notice" role="status" aria-live="polite"></div>
                 <div id="historyList"></div>
-            </section>
-
-            <section class="card">
-                <h2>Find an older complaint</h2>
-                <p>Use this legacy lookup only for complaints submitted before citizen accounts were introduced. New complaints are listed in My complaints after you sign in.</p>
-                <form id="statusForm">
-                    <div class="grid">
-                        <div class="field">
-                            <label for="statusTicket">Ticket number</label>
-                            <input id="statusTicket" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" required />
-                        </div>
-                        <div class="field">
-                            <label for="accessCode">Private access code</label>
-                            <input id="accessCode" autocomplete="off" required />
-                        </div>
-                        <div class="field wide"><button type="submit">Check status</button></div>
-                    </div>
-                    <div id="statusNotice" class="notice" role="status" aria-live="polite"></div>
-                </form>
             </section>
         </main>
         <script>
@@ -401,38 +381,6 @@
                         $notice.addClass("error").text(response && response.result ? response.result : "Could not register complaint. Please try again.").show();
                     }).always(function () {
                         $button.prop("disabled", false);
-                    });
-                });
-
-                $("#statusForm").on("submit", function (event) {
-                    event.preventDefault();
-                    var $notice = $("#statusNotice").removeClass("error success").hide();
-                    $.ajax({
-                        url: "citizen",
-                        type: "POST",
-                        contentType: "application/json",
-                        data: JSON.stringify({
-                            action: "status",
-                            ticketId: $("#statusTicket").val().trim(),
-                            accessCode: $("#accessCode").val().trim()
-                        })
-                    }).done(function (response) {
-                        if (!response || !response.success) {
-                            $notice.addClass("error").text(response && response.result ? response.result : "Could not find that complaint.").show();
-                            return;
-                        }
-                        var item = response.result;
-                        var html = $("<div></div>");
-                        html.append($("<strong></strong>").text("Ticket " + item.pdo_ticket_id));
-                        html.append($("<ul class='status-list'></ul>")
-                            .append($("<li></li>").text("Category: " + item.issue_category))
-                            .append($("<li></li>").text("Status: " + complaintStatus(item)))
-                            .append($("<li></li>").text("Submitted: " + item.pdo_creation_date))
-                            .append($("<li></li>").text("Assigned PDO: " + (item.pdo_pdo_assigned || "Not assigned yet"))));
-                        $notice.addClass("success").empty().append(html).show();
-                    }).fail(function (xhr) {
-                        var response = xhr.responseJSON;
-                        $notice.addClass("error").text(response && response.result ? response.result : "Could not check status. Please try again.").show();
                     });
                 });
             });
