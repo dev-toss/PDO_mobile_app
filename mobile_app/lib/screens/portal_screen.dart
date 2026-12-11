@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-import '../app_config.dart';
 
 const _filePickerChannel = MethodChannel('pdo.crm/file_picker');
 
@@ -55,21 +54,19 @@ const _datePlaceholderScript = r'''
 })();
 ''';
 
-class AgentPortalScreen extends StatefulWidget {
-  const AgentPortalScreen({
+class PortalScreen extends StatefulWidget {
+  const PortalScreen({
     super.key,
-    this.uri,
-    this.useAgentUriWhenMissing = true,
+    required this.uri,
   });
 
   final Uri? uri;
-  final bool useAgentUriWhenMissing;
 
   @override
-  State<AgentPortalScreen> createState() => _AgentPortalScreenState();
+  State<PortalScreen> createState() => _PortalScreenState();
 }
 
-class _AgentPortalScreenState extends State<AgentPortalScreen> {
+class _PortalScreenState extends State<PortalScreen> {
   late final WebViewController _controller;
   late final Uri? _uri;
   bool _isLoading = true;
@@ -79,9 +76,7 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    _uri =
-        widget.uri ??
-        (widget.useAgentUriWhenMissing ? AppConfig.agentUri : null);
+    _uri = widget.uri;
     final uri = _uri;
     if (uri != null) {
       _controller = WebViewController();
@@ -147,11 +142,11 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
           onNavigationRequest: (request) {
             final destination = Uri.tryParse(request.url);
             final isHttps = destination?.scheme == 'https';
-            final isAgentOrigin =
+            final isPortalOrigin =
                 destination?.scheme == uri.scheme &&
                 destination?.host == uri.host &&
                 destination?.port == uri.port;
-            return isHttps || isAgentOrigin
+            return isHttps || isPortalOrigin
                 ? NavigationDecision.navigate
                 : NavigationDecision.prevent;
           },
@@ -222,8 +217,7 @@ class _AgentPortalScreenState extends State<AgentPortalScreen> {
                   icon: Icons.link_off,
                   title: 'Portal URL is invalid',
                   message:
-                      'Use an HTTPS address or the configured PDO server '
-                      'address, then restart the app.',
+                      'Use an HTTPS portal address, then restart the app.',
                 )
               : _errorMessage != null
               ? _PortalMessage(

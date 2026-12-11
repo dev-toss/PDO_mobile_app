@@ -1,35 +1,35 @@
 import 'package:flutter/material.dart';
 
 import 'app_config.dart';
-import 'screens/agent_portal_screen.dart';
+import 'screens/portal_screen.dart';
 import 'screens/home_screen.dart';
 
 void main() {
   runApp(const PdoCrmApp());
 }
 
-const _background = Color(0xFFE9EEEE);
+const _background = Color(0xFFFAF6EB);
 const _surface = Color(0xFFFFFFFF);
-const _ink = Color(0xFF14292F);
-const _muted = Color(0xFF5D7076);
-const _primary = Color(0xFF1F4E5F);
-const _accent = Color(0xFFF2B705);
-const _line = Color(0xFFD5DEDE);
-const _soft = Color(0xFFE4EEF0);
+const _ink = Color(0xFF301737);
+const _muted = Color(0xFF665866);
+const _primary = Color(0xFF431447);
+const _accent = Color(0xFFFFB91B);
+const _line = Color(0xFFE2D7C6);
+const _soft = Color(0xFFF4EAD6);
 const _error = Color(0xFFB3261E);
 
 class PdoCrmApp extends StatelessWidget {
   const PdoCrmApp({super.key});
 
   ThemeData _theme({required bool dark}) {
-    final primary = dark ? const Color(0xFF7CC3D6) : _primary;
-    final onPrimary = dark ? const Color(0xFF06161B) : Colors.white;
-    final background = dark ? const Color(0xFF0D1517) : _background;
-    final surface = dark ? const Color(0xFF17242A) : _surface;
-    final foreground = dark ? const Color(0xFFE6EEEF) : _ink;
-    final muted = dark ? const Color(0xFF92A8AE) : _muted;
-    final border = dark ? const Color(0xFF26373E) : _line;
-    final soft = dark ? const Color(0xFF1E3038) : _soft;
+    final primary = dark ? const Color(0xFFE5B4E9) : _primary;
+    final onPrimary = dark ? const Color(0xFF301033) : Colors.white;
+    final background = dark ? const Color(0xFF19131A) : _background;
+    final surface = dark ? const Color(0xFF251D26) : _surface;
+    final foreground = dark ? const Color(0xFFF6EDF4) : _ink;
+    final muted = dark ? const Color(0xFFCEBDCB) : _muted;
+    final border = dark ? const Color(0xFF665369) : _line;
+    final soft = dark ? const Color(0xFF392B3B) : _soft;
     final error = dark ? const Color(0xFFF19B94) : _error;
     final scheme =
         ColorScheme.fromSeed(
@@ -39,6 +39,7 @@ class PdoCrmApp extends StatelessWidget {
           primary: primary,
           onPrimary: onPrimary,
           secondary: _accent,
+          tertiary: dark ? const Color(0xFFB5D191) : const Color(0xFF507333),
           onSecondary: _ink,
           surface: surface,
           onSurface: foreground,
@@ -92,15 +93,14 @@ class PdoCrmApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Gram Complaint',
+      title: 'Gramaphone Chitradurga',
       theme: _theme(dark: false),
       darkTheme: _theme(dark: true),
       themeMode: ThemeMode.system,
       home: const HomeScreen(),
       routes: {
-        '/citizen': (_) => AgentPortalScreen(
+        '/citizen': (_) => PortalScreen(
           uri: AppConfig.citizenPortalUri,
-          useAgentUriWhenMissing: false,
         ),
       },
     );

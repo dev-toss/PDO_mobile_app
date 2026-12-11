@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_config.dart';
-import 'agent_portal_screen.dart';
+import 'portal_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,11 +22,12 @@ class _HomeScreenState extends State<HomeScreen> {
       borderRadius: BorderRadius.circular(10),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (ThemeData.estimateBrightnessForColor(scheme.primary) == Brightness.dark
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark).copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      value:
+          (ThemeData.estimateBrightnessForColor(scheme.primary) ==
+                      Brightness.dark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         body: Container(
           width: double.infinity,
@@ -34,110 +35,114 @@ class _HomeScreenState extends State<HomeScreen> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [scheme.primary, Color.lerp(scheme.primary, foreground, 0.10)!],
+              colors: [
+                scheme.primary,
+                Color.lerp(scheme.primary, foreground, 0.10)!,
+              ],
             ),
           ),
           child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 16,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            color: scheme.secondary,
-                            borderRadius: BorderRadius.circular(23),
-                          ),
-                          child: Icon(
-                            Icons.account_balance,
-                            size: 40,
-                            color: scheme.onSecondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'PDO CRM',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: foreground,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        kannada
-                            ? 'ಗ್ರಾಮದ ದೂರುಗಳನ್ನು ಸಲ್ಲಿಸಿ ಮತ್ತು ಪರಿಹರಿಸಿ'
-                            : 'Raise and resolve village complaints',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: foreground, fontSize: 14),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        kannada
-                            ? 'ಕರ್ನಾಟಕ ಪಂಚಾಯತ್ ರಾಜ್ · v3.0'
-                            : 'Karnataka Panchayat Raj · v3.0',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: foreground,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: foreground,
-                          foregroundColor: scheme.primary,
-                          shape: shape,
-                          minimumSize: const Size(0, 48),
-                        ),
-                        onPressed: () =>
-                            Navigator.of(context).pushNamed('/citizen'),
-                        child: Text(kannada ? 'ನಾನು ನಾಗರಿಕ' : 'I am a citizen'),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: foreground,
-                          shape: shape,
-                          side: BorderSide(color: foreground),
-                          minimumSize: const Size(0, 48),
-                        ),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const _OfficerScreen(),
-                          ),
-                        ),
-                        child: Text(
-                          kannada ? 'ನಾನು ಅಧಿಕಾರಿ' : 'I am an officer',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: foreground),
-                        onPressed: () => setState(() => kannada = !kannada),
-                        child: Text(
-                          kannada ? 'English' : 'ಕನ್ನಡ',
-                          style: TextStyle(
-                            decoration: TextDecoration.underline,
-                            decorationColor: foreground,
-                          ),
-                        ),
-                      ),
-                    ],
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12, top: 4),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: foreground),
+                      onPressed: () => setState(() => kannada = !kannada),
+                      icon: const Icon(Icons.translate),
+                      label: Text(kannada ? 'English' : 'ಕನ್ನಡ'),
+                    ),
                   ),
                 ),
-              ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 16,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Image.asset(
+                                  'assets/gramaphone.jpeg',
+                                  width: 112,
+                                  height: 112,
+                                  excludeFromSemantics: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              'Gramaphone Chitradurga',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: foreground,
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              kannada
+                                  ? 'ಗ್ರಾಮದ ದೂರುಗಳನ್ನು ಸಲ್ಲಿಸಿ ಮತ್ತು ಪರಿಹರಿಸಿ'
+                                  : 'Raise and resolve village complaints',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: foreground, fontSize: 14),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              kannada
+                                  ? 'ಕರ್ನಾಟಕ ಪಂಚಾಯತ್ ರಾಜ್ · v3.0'
+                                  : 'Karnataka Panchayat Raj · v3.0',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: foreground, fontSize: 12),
+                            ),
+                            const SizedBox(height: 40),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: scheme.secondary,
+                                foregroundColor: scheme.onSecondary,
+                                shape: shape,
+                                minimumSize: const Size(0, 48),
+                              ),
+                              onPressed: () =>
+                                  Navigator.of(context).pushNamed('/citizen'),
+                              child: Text(
+                                kannada ? 'ನಾನು ನಾಗರಿಕ' : 'I am a citizen',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: foreground,
+                                shape: shape,
+                                side: BorderSide(color: foreground),
+                                minimumSize: const Size(0, 48),
+                              ),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const _OfficerScreen(),
+                                ),
+                              ),
+                              child: Text(
+                                kannada ? 'ನಾನು ಅಧಿಕಾರಿ' : 'I am an officer',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -170,7 +175,7 @@ class _OfficerScreen extends StatelessWidget {
               children: [
                 CircleAvatar(
                   backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  foregroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.tertiary,
                   child: Icon(icon),
                 ),
                 const SizedBox(width: 12),
@@ -228,42 +233,6 @@ class _OfficerScreen extends StatelessWidget {
           children: [
             _accessCard(
               context: context,
-              icon: Icons.assignment_ind_outlined,
-              title: 'Agent portal',
-              description:
-                  'Create agent complaints and review complaint history.',
-              buttonText: 'Open agent portal',
-              outlined: true,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AgentPortalScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _accessCard(
-              context: context,
-              icon: Icons.dashboard_outlined,
-              title: 'Agent dashboard',
-              description: 'Open the agent dashboard inside the app.',
-              buttonText: 'Open agent dashboard',
-              outlined: true,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AgentPortalScreen(
-                      uri: AppConfig.agentDashboardUri,
-                      useAgentUriWhenMissing: false,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _accessCard(
-              context: context,
               icon: Icons.account_balance_outlined,
               title: 'Nodal Officer dashboard',
               description: 'Open the Nodal Officer dashboard inside the app.',
@@ -272,47 +241,8 @@ class _OfficerScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => AgentPortalScreen(
+                    builder: (_) => PortalScreen(
                       uri: AppConfig.nodalDashboardUri,
-                      useAgentUriWhenMissing: false,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _accessCard(
-              context: context,
-              icon: Icons.business_center_outlined,
-              title: 'CEO dashboard',
-              description: 'Open the CEO dashboard inside the app.',
-              buttonText: 'Open CEO dashboard',
-              outlined: true,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AgentPortalScreen(
-                      uri: AppConfig.ceoDashboardUri,
-                      useAgentUriWhenMissing: false,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _accessCard(
-              context: context,
-              icon: Icons.account_balance_outlined,
-              title: 'EO dashboard',
-              description: 'Open the EO dashboard inside the app.',
-              buttonText: 'Open EO dashboard',
-              outlined: true,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AgentPortalScreen(
-                      uri: AppConfig.eoDashboardUri,
-                      useAgentUriWhenMissing: false,
                     ),
                   ),
                 );
@@ -329,9 +259,8 @@ class _OfficerScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => AgentPortalScreen(
+                    builder: (_) => PortalScreen(
                       uri: AppConfig.pdoDashboardUri,
-                      useAgentUriWhenMissing: false,
                     ),
                   ),
                 );
@@ -340,17 +269,16 @@ class _OfficerScreen extends StatelessWidget {
             const SizedBox(height: 12),
             _accessCard(
               context: context,
-              icon: Icons.manage_accounts_outlined,
-              title: 'User Master',
-              description: 'Manage user and officer assignments.',
-              buttonText: 'Open User Master',
+              icon: Icons.account_balance_outlined,
+              title: 'EO dashboard',
+              description: 'Open the EO dashboard inside the app.',
+              buttonText: 'Open EO dashboard',
               outlined: true,
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => AgentPortalScreen(
-                      uri: AppConfig.userMasterUri,
-                      useAgentUriWhenMissing: false,
+                    builder: (_) => PortalScreen(
+                      uri: AppConfig.eoDashboardUri,
                     ),
                   ),
                 );
@@ -359,17 +287,16 @@ class _OfficerScreen extends StatelessWidget {
             const SizedBox(height: 12),
             _accessCard(
               context: context,
-              icon: Icons.timer_outlined,
-              title: 'SLA Master',
-              description: 'Manage service-level agreement settings.',
-              buttonText: 'Open SLA Master',
+              icon: Icons.business_center_outlined,
+              title: 'CEO dashboard',
+              description: 'Open the CEO dashboard inside the app.',
+              buttonText: 'Open CEO dashboard',
               outlined: true,
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => AgentPortalScreen(
-                      uri: AppConfig.slaMasterUri,
-                      useAgentUriWhenMissing: false,
+                    builder: (_) => PortalScreen(
+                      uri: AppConfig.ceoDashboardUri,
                     ),
                   ),
                 );

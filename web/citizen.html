@@ -8,14 +8,15 @@
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
         <style>
             :root {
-                --primary: #1769aa;
-                --ink: #17212b;
-                --muted: #64748b;
-                --border: #d7e0e8;
+                --primary: #431447;
+                --gold: #ffb91b;
+                --ink: #301737;
+                --muted: #665866;
+                --border: #e2d7c6;
                 --panel: #fff;
-                --background: #f3f7fa;
+                --background: #faf6eb;
                 --danger: #b42318;
-                --success: #067647;
+                --success: #45652c;
             }
             * { box-sizing: border-box; }
             body {
@@ -28,6 +29,7 @@
                 padding: 18px 22px;
                 color: #fff;
                 background: var(--primary);
+                border-bottom: 4px solid var(--gold);
                 font-size: 1.1rem;
                 font-weight: 700;
             }
@@ -54,7 +56,7 @@
                 background: #fff; color: var(--ink); font: inherit;
             }
             textarea { min-height: 112px; resize: vertical; }
-            input:focus, select:focus, textarea:focus { outline: 2px solid #bfdbfe; border-color: var(--primary); }
+            input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); border-color: var(--primary); }
             button {
                 border: 0; border-radius: 7px; padding: 11px 16px;
                 background: var(--primary); color: white; font: inherit;
@@ -64,7 +66,7 @@
             .hint { margin: 0; font-size: .8rem; color: var(--muted); }
             .notice { margin-top: 14px; padding: 12px; border-radius: 7px; display: none; line-height: 1.5; }
             .notice.error { display: block; color: var(--danger); background: #fef3f2; }
-            .notice.success { display: block; color: var(--success); background: #ecfdf3; }
+            .notice.success { display: block; color: var(--success); background: #eef5e6; }
             .credential { display: block; padding: 10px; margin: 5px 0; border-radius: 5px; background: #fff; color: var(--ink); overflow-wrap: anywhere; font-family: monospace; }
             .history-item { padding: 14px 0; border-top: 1px solid var(--border); }
             .history-item:first-child { border-top: 0; }
@@ -113,7 +115,7 @@
 
             <section id="complaintCard" class="card" style="display:none">
                 <h1>Register a complaint</h1>
-                <p>Your Taluka and Gram Panchayat determine which PDO receives your complaint. After submission, you can track it in your account history.</p>
+                <p>Your complaint goes first to the Nodal Officer for your Taluka and Gram Panchayat. The Nodal Officer assigns it to a PDO. You can track it in My complaints.</p>
                 <form id="complaintForm">
                     <div class="grid">
                         <div class="field">

@@ -1,46 +1,28 @@
 abstract final class AppConfig {
+  static const _portalBase = 'https://vbot.samparkccs.in:8553/pdocrm';
+
   static const citizenPortalWebUrl = String.fromEnvironment(
     'CITIZEN_PORTAL_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/citizen.html',
-  );
-  static const agentWebUrl = String.fromEnvironment(
-    'AGENT_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/agent.html',
-  );
-  static const agentDashboardWebUrl = String.fromEnvironment(
-    'AGENT_DASHBOARD_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/agentdashboard.html',
+    defaultValue: '$_portalBase/citizen.html',
   );
   static const nodalDashboardWebUrl = String.fromEnvironment(
     'NODAL_DASHBOARD_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/index.html',
+    defaultValue: '$_portalBase/index.html',
   );
   static const ceoDashboardWebUrl = String.fromEnvironment(
     'CEO_DASHBOARD_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/ceodashboard.html',
+    defaultValue: '$_portalBase/ceodashboard.html',
   );
   static const eoDashboardWebUrl = String.fromEnvironment(
     'EO_DASHBOARD_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/eodashboard.html',
+    defaultValue: '$_portalBase/eodashboard.html',
   );
   static const pdoDashboardWebUrl = String.fromEnvironment(
     'PDO_DASHBOARD_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/pdodashboard.html',
-  );
-  static const userMasterWebUrl = String.fromEnvironment(
-    'USER_MASTER_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/villagemaster.html',
-  );
-  static const slaMasterWebUrl = String.fromEnvironment(
-    'SLA_MASTER_WEB_URL',
-    defaultValue: 'http://192.168.1.252:8080/pdocrm/slamaster.html',
+    defaultValue: '$_portalBase/pdodashboard.html',
   );
 
   static Uri? get citizenPortalUri => _webUri(citizenPortalWebUrl);
-
-  static Uri? get agentUri => _webUri(agentWebUrl);
-
-  static Uri? get agentDashboardUri => _webUri(agentDashboardWebUrl);
 
   static Uri? get nodalDashboardUri => _webUri(nodalDashboardWebUrl);
 
@@ -50,16 +32,9 @@ abstract final class AppConfig {
 
   static Uri? get pdoDashboardUri => _webUri(pdoDashboardWebUrl);
 
-  static Uri? get userMasterUri => _webUri(userMasterWebUrl);
-
-  static Uri? get slaMasterUri => _webUri(slaMasterWebUrl);
-
   static Uri? _webUri(String url) {
     final uri = Uri.tryParse(url);
-    if (uri == null ||
-        uri.host.isEmpty ||
-        (uri.scheme != 'https' &&
-            !(uri.scheme == 'http' && uri.host == '192.168.1.252'))) {
+    if (uri == null || uri.host.isEmpty || uri.scheme != 'https') {
       return null;
     }
     return uri;
