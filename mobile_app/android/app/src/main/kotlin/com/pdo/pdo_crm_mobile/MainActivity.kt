@@ -22,7 +22,7 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             FILE_PICKER_CHANNEL
         ).setMethodCallHandler { call, result ->
-            if (call.method != "pickFiles") {
+            if (call.method != "pickFiles" && call.method != "capturePhoto") {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
@@ -35,6 +35,12 @@ class MainActivity : FlutterActivity() {
                 return@setMethodCallHandler
             }
 
+            if (call.method == "capturePhoto") {
+                pendingFilePickerResult = result
+                startActivityForResult(Intent(this, EvidencePhotoActivity::class.java)
+                    .putExtra("label", call.argument<String>("label")), FILE_PICKER_REQUEST_CODE)
+                return@setMethodCallHandler
+            }
             val acceptTypes = call.argument<List<String>>("acceptTypes")
                 .orEmpty()
                 .flatMap { it.split(",") }

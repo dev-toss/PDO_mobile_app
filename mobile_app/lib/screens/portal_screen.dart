@@ -6,6 +6,55 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 const _filePickerChannel = MethodChannel('pdo.crm/file_picker');
 
+// Enhance the existing upload fields; the portal still submits its usual multipart form.
+const _photoControls = r'''
+(() => {
+  for (const [id, kind, title] of [
+    ['mBeforeImage', 'before', 'Take before photo / ಮೊದಲು ಫೋಟೋ ತೆಗೆಯಿರಿ'],
+    ['mAfterImage', 'after', 'Take after photo / ನಂತರ ಫೋಟೋ ತೆಗೆಯಿರಿ']
+  ]) {
+    const field = document.getElementById(id);
+    if (!field) continue;
+    field.accept = 'application/x-gramaphone-' + kind;
+    field.labels[0].textContent = title;
+  }
+  const audio = document.querySelector('#complaintForm input#attachments');
+  if (!audio || document.getElementById('gram-photo-button')) return;
+  audio.accept = 'audio/*';
+  audio.labels[0].textContent = 'Voice attachment (optional) / ಧ್ವನಿ ಲಗತ್ತು';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'gram-photo-button';
+  button.textContent = 'Take complaint photo / ಫೋಟೋ ತೆಗೆಯಿರಿ';
+  const photos = document.createElement('div');
+  audio.before(button, photos);
+  audio.form.addEventListener('reset', () => photos.replaceChildren());
+  button.onclick = () => {
+    if (photos.querySelectorAll('input').length + audio.files.length >= 4) {
+      alert('Up to four attachments per complaint.'); return;
+    }
+    const field = document.createElement('input');
+    field.type = 'file';
+    field.name = 'attachments';
+    field.accept = 'application/x-gramaphone-complaint';
+    field.hidden = true;
+    const row = document.createElement('div');
+    row.append(field);
+    photos.append(row);
+    field.oncancel = () => row.remove();
+    field.onchange = () => {
+      if (!field.files.length) { row.remove(); return; }
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Remove / ತೆಗೆದುಹಾಕಿ';
+      remove.onclick = () => row.remove();
+      row.append(document.createTextNode(field.files[0].name + ' '), remove);
+    };
+    field.click();
+  };
+})();
+''';
+
 const _datePlaceholderScript = r'''
 (function () {
   var styleId = 'pdo-date-placeholder-style';
@@ -114,6 +163,9 @@ class _PortalScreenState extends State<PortalScreen> {
                 pageUri?.port == uri.port) {
               try {
                 await _controller.runJavaScript(_datePlaceholderScript);
+                if (pageUri == _uri && pageUri?.scheme == 'https') {
+                  await _controller.runJavaScript(_photoControls);
+                }
               } catch (error, stackTrace) {
                 FlutterError.reportError(
                   FlutterErrorDetails(
@@ -165,6 +217,22 @@ class _PortalScreenState extends State<PortalScreen> {
 
   Future<List<String>> _selectFiles(FileSelectorParams params) async {
     if (params.mode == FileSelectorMode.save) return const [];
+
+    const photoTypes = {
+      'application/x-gramaphone-complaint': 'Complaint photo',
+      'application/x-gramaphone-before': 'Before work',
+      'application/x-gramaphone-after': 'After work',
+    };
+    final kind = params.acceptTypes.length == 1
+        ? photoTypes[params.acceptTypes.first]
+        : null;
+    if (kind != null) {
+      final page = Uri.tryParse(await _controller.currentUrl() ?? '');
+      if (page != _uri || page?.scheme != 'https') return const [];
+      return await _filePickerChannel.invokeListMethod<String>(
+            'capturePhoto', {'label': kind},
+          ) ?? const [];
+    }
 
     final selectedFiles = await _filePickerChannel.invokeListMethod<String>(
       'pickFiles',
