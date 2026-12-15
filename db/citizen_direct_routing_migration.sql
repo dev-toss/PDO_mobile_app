@@ -248,6 +248,16 @@ CREATE PROCEDURE sp_pdo_mobile_data_update(
     IN p_after_image_path VARCHAR(255)
 )
 BEGIN
+    DECLARE v_started_at DATETIME(6);
+    SET v_started_at = NOW(6);
+
+    /*
+     * The shared procedure is still used here for its field/file update
+     * logic, but it also writes browser/Nodal history.  Mobile tickets must
+     * expose only the direct Citizen -> PDO -> EO transition, so remove the
+     * history rows produced by this delegated call before writing the single
+     * mobile history snapshot below.
+     */
     CALL sp_pdo_data_update(
         p_ticket_id, p_caller_number, p_agent_number, p_caller_name,
         p_taluka, p_gram_panchayat, p_complaint_remarks, p_pdo_assigned,
@@ -256,6 +266,11 @@ BEGIN
     );
 
     IF p_complaint_status IN ('Resolved', 'Resolved_Reworked') THEN
+        DELETE FROM pdo_crm_history
+         WHERE pdo_ticket_id = p_ticket_id
+           AND action_by = p_modified_by
+           AND action_at >= v_started_at;
+
         UPDATE pdo_crm_data
            SET pdo_current_status = 'EO_REVIEW_PENDING',
                pdo_eo_assigned_date = NOW(),

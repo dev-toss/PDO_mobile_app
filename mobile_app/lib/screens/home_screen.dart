@@ -94,19 +94,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(
                               kannada
                                   ? 'ಗ್ರಾಮದ ದೂರುಗಳನ್ನು ಸಲ್ಲಿಸಿ ಮತ್ತು ಪರಿಹರಿಸಿ'
-                                  : 'Raise and resolve village complaints',
+                                  : 'One Stop Solution for our Rural Problems',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: foreground, fontSize: 14),
                             ),
-                            const SizedBox(height: 5),
-                            Text(
-                              kannada
-                                  ? 'ಕರ್ನಾಟಕ ಪಂಚಾಯತ್ ರಾಜ್ · v3.0'
-                                  : 'Karnataka Panchayat Raj · v3.0',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: foreground, fontSize: 12),
-                            ),
-                            const SizedBox(height: 40),
+                             const SizedBox(height: 10),
                             FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: scheme.secondary,
@@ -147,7 +139,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               child: Text(
-                                kannada ? 'ನಾನು ಅಧಿಕಾರಿ' : 'I am an officer',
+                                kannada
+                                    ? 'ನಾನು ಅಧಿಕಾರಿ/ಉದ್ಯೋಗಿ'
+                                    : 'I am officer/employee',
                               ),
                             ),
                           ],
