@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.sql.CallableStatement;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.UUID;
 
@@ -99,7 +100,8 @@ public class statusupdate extends HttpServlet {
         Connection conn = null;
         try {
             String ticketId = param(req, "ticketId");
-            String username = param(req, "username");
+            String username = OfficerAuthServlet.identityOrRequestValue(
+                    req, param(req, "username"));
             if (ticketId.isEmpty()) {
                 json.put("success", false);
                 json.put("result", "ticketId is required");
@@ -107,6 +109,7 @@ public class statusupdate extends HttpServlet {
             }
 
             conn = Config.getConnection();
+            conn.setAutoCommit(false);
             CallableStatement stmt = conn.prepareCall("call sp_pdo_accept_ticket(?,?)");
             stmt.setString(1, ticketId);
             stmt.setString(2, username.isEmpty() ? "test" : username);
@@ -118,10 +121,17 @@ public class statusupdate extends HttpServlet {
             }
             rs.close();
             stmt.close();
+            if (!"PDO_RESOLUTION_PENDING".equals(TicketAudit.status(conn, ticketId))) {
+                throw new IllegalStateException("Ticket could not be accepted");
+            }
+            TicketAudit.record(conn, ticketId, "PDO_ACCEPTED", username,
+                    "PDO_ACCEPTANCE_PENDING", "PDO_RESOLUTION_PENDING", null, null);
+            conn.commit();
 
             json.put("success", true);
             json.put("result", returnedTicket);
         } catch (Exception e) {
+            if (conn != null) try { conn.rollback(); } catch (Exception ignored) {}
             json.put("success", false);
             json.put("result", e.getMessage());
             Config.log("ERROR ON ticket accept: " + Config.getStackTrace(e));
@@ -136,6 +146,8 @@ public class statusupdate extends HttpServlet {
     private JSONObject runUpdate(HttpServletRequest req) {
         JSONObject json = new JSONObject();
         Connection conn = null;
+        String beforeImagePath = "";
+        String afterImagePath = "";
 
         try {
             String ticketId = param(req, "ticketId");
@@ -147,7 +159,8 @@ public class statusupdate extends HttpServlet {
 
             String status = param(req, "status");
             String remarks = param(req, "remarks");
-            String username = param(req, "username");
+            String username = OfficerAuthServlet.identityOrRequestValue(
+                    req, param(req, "username"));
             String officerName = param(req, "officerId");
             String officerNumber = param(req, "officerNumber");
             String callerNumber = param(req, "callerNumber");
@@ -156,12 +169,32 @@ public class statusupdate extends HttpServlet {
             String gramPanchayat = param(req, "grampanchayat");
             String category = param(req, "category");
 
-            String beforeImagePath = saveNamedImage(req, ticketId, "beforeImage", "before");
-            String afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
-
             conn = Config.getConnection();
+            boolean mobile = isCitizenTicket(conn, ticketId);
+            String priorStatus = currentStatus(conn, ticketId);
+            if (mobile) {
+                String expectedStatus = "Resolved_Reworked".equals(status)
+                        ? "PDO_REWORK_PENDING" : "PDO_RESOLUTION_PENDING";
+                if (!expectedStatus.equals(priorStatus)
+                        || remarks.isEmpty() || req.getPart("afterImage") == null
+                        || req.getPart("afterImage").getSize() == 0
+                        || savedBeforePath(conn, ticketId, priorStatus).isEmpty()) {
+                    return new JSONObject().put("success", false).put("result",
+                            "Save a before photo first, then provide an after photo and remarks.");
+                }
+            }
+
+            beforeImagePath = mobile ? "" : saveNamedImage(req, ticketId, "beforeImage", "before");
+            afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
+            if (mobile && afterImagePath.isEmpty()) {
+                throw new IllegalArgumentException("After photo could not be saved");
+            }
+
+            conn.setAutoCommit(false);
+            String procedure = isCitizenTicket(conn, ticketId)
+                    ? "sp_pdo_mobile_data_update" : "sp_pdo_data_update";
             CallableStatement stmt = conn.prepareCall(
-                    "call sp_pdo_data_update(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+                    "call " + procedure + "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 
             stmt.setString(1, ticketId);
             stmt.setString(2, callerNumber);
@@ -189,10 +222,26 @@ public class statusupdate extends HttpServlet {
             rs.close();
             stmt.close();
 
+            String newStatus = TicketAudit.status(conn, ticketId);
+            if (mobile && !"EO_REVIEW_PENDING".equals(newStatus)) {
+                throw new IllegalStateException("Mobile resolution did not reach EO review");
+            }
+            TicketAudit.record(conn, ticketId, "AFTER_PHOTO_UPLOADED", username,
+                    priorStatus, priorStatus, "AFTER", afterImagePath);
+            TicketAudit.record(conn, ticketId, "PDO_RESOLUTION_SUBMITTED", username,
+                    priorStatus, newStatus, null, null);
+            conn.commit();
+
             json.put("success", true);
             json.put("result", returnedTicket);
 
         } catch (Exception e) {
+            if (conn != null) try { conn.rollback(); } catch (Exception ignored) {}
+            for (String path : new String[] {beforeImagePath, afterImagePath}) {
+                if (!path.isEmpty()) try {
+                    Files.deleteIfExists(Paths.get(Config.Upload_path, path));
+                } catch (IOException ignored) {}
+            }
             json.put("success", false);
             json.put("result", e.getMessage());
             Config.log("ERROR ON status update: " + Config.getStackTrace(e));
@@ -203,6 +252,100 @@ public class statusupdate extends HttpServlet {
         }
 
         return json;
+    }
+
+    private String currentStatus(Connection conn, String ticketId) throws Exception {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT pdo_current_status FROM pdo_crm_data WHERE pdo_ticket_id = ?")) {
+            stmt.setString(1, ticketId);
+            try (ResultSet rows = stmt.executeQuery()) {
+                return rows.next() ? rows.getString(1) : "";
+            }
+        }
+    }
+
+    private String savedBeforePath(Connection conn, String ticketId, String status)
+            throws Exception {
+        String column = "PDO_REWORK_PENDING".equals(status)
+                ? "pdo_before_image_path_2" : "pdo_before_image_path";
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT " + column + " FROM pdo_crm_data WHERE pdo_ticket_id = ?")) {
+            stmt.setString(1, ticketId);
+            try (ResultSet rows = stmt.executeQuery()) {
+                String value = rows.next() ? rows.getString(1) : null;
+                return value == null ? "" : value;
+            }
+        }
+    }
+
+    private JSONObject runState(HttpServletRequest req) {
+        try (Connection conn = Config.getConnection()) {
+            String ticketId = param(req, "ticketId");
+            String status = currentStatus(conn, ticketId);
+            return new JSONObject().put("success", true)
+                    .put("mobile", isCitizenTicket(conn, ticketId))
+                    .put("status", status)
+                    .put("beforePath", savedBeforePath(conn, ticketId, status));
+        } catch (Exception error) {
+            return new JSONObject().put("success", false).put("result", "Could not load evidence state");
+        }
+    }
+
+    private JSONObject runSaveBefore(HttpServletRequest req) {
+        Connection conn = null;
+        String path = "";
+        try {
+            String ticketId = param(req, "ticketId");
+            String username = OfficerAuthServlet.identityOrRequestValue(
+                    req, param(req, "username"));
+            conn = Config.getConnection();
+            conn.setAutoCommit(false);
+            String status = currentStatus(conn, ticketId);
+            if (!isCitizenTicket(conn, ticketId)
+                    || !("PDO_RESOLUTION_PENDING".equals(status)
+                    || "PDO_REWORK_PENDING".equals(status))) {
+                throw new IllegalArgumentException("This mobile ticket must be accepted before saving evidence");
+            }
+            if (req.getPart("beforeImage") == null || req.getPart("beforeImage").getSize() == 0) {
+                throw new IllegalArgumentException("Take a before photo first");
+            }
+            path = saveNamedImage(req, ticketId, "beforeImage", "before");
+            if (path.isEmpty()) throw new IllegalArgumentException("Before photo could not be saved");
+            boolean rework = "PDO_REWORK_PENDING".equals(status);
+            String column = rework ? "pdo_before_image_path_2" : "pdo_before_image_path";
+            String dateColumn = rework ? "pdo_before_image_captured_at_2" : "pdo_before_image_captured_at";
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "UPDATE pdo_crm_data SET " + column + " = ?, " + dateColumn
+                    + " = NOW(), pdo_last_modified_at = NOW() WHERE pdo_ticket_id = ?"
+                    + " AND pdo_current_status = ?")) {
+                stmt.setString(1, path);
+                stmt.setString(2, ticketId);
+                stmt.setString(3, status);
+                if (stmt.executeUpdate() != 1) throw new IllegalStateException("Ticket changed while saving photo");
+            }
+            TicketAudit.record(conn, ticketId, "BEFORE_PHOTO_UPLOADED", username,
+                    status, status, "BEFORE", path);
+            conn.commit();
+            return new JSONObject().put("success", true).put("beforePath", path);
+        } catch (Exception error) {
+            if (conn != null) try { conn.rollback(); } catch (Exception ignored) {}
+            if (!path.isEmpty()) try {
+                Files.deleteIfExists(Paths.get(Config.Upload_path, path));
+            } catch (IOException ignored) {}
+            return new JSONObject().put("success", false).put("result", error.getMessage());
+        } finally {
+            if (conn != null) try { conn.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private boolean isCitizenTicket(Connection conn, String ticketId) throws Exception {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT 1 FROM pdo_citizen_routing_reference WHERE ticket_id = ? AND recipient_role = 'EO'")) {
+            stmt.setString(1, ticketId);
+            try (ResultSet rows = stmt.executeQuery()) {
+                return rows.next();
+            }
+        }
     }
 
     @Override
@@ -217,7 +360,10 @@ public class statusupdate extends HttpServlet {
         PrintWriter out = response.getWriter();
 
         String action = request.getParameter("action");
-        JSONObject result = "accept".equalsIgnoreCase(action) ? runAccept(request) : runUpdate(request);
+        JSONObject result = "accept".equalsIgnoreCase(action) ? runAccept(request)
+                : "state".equalsIgnoreCase(action) ? runState(request)
+                : "saveBefore".equalsIgnoreCase(action) ? runSaveBefore(request)
+                : runUpdate(request);
 
         out.print(result.toString());
     }

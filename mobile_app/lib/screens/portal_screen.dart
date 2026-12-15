@@ -1,10 +1,23 @@
 import 'package:flutter/material.dart';
+
+import 'dart:convert';
+
+import '../app_config.dart';
+
 import 'package:flutter/services.dart';
+
+import 'officer_login_screen.dart';
+
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-
 const _filePickerChannel = MethodChannel('pdo.crm/file_picker');
+
+const _mobileCitizenMarkerScript = r'''
+(() => {
+  document.cookie = 'pdo_mobile_app=1; Path=/; Secure; SameSite=Lax';
+})();
+''';
 
 // Enhance the existing upload fields; the portal still submits its usual multipart form.
 const _photoControls = r'''
@@ -21,14 +34,81 @@ const _photoControls = r'''
   const audio = document.querySelector('#complaintForm input#attachments');
   if (!audio || document.getElementById('gram-photo-button')) return;
   audio.accept = 'audio/*';
-  audio.labels[0].textContent = 'Voice attachment (optional) / ಧ್ವನಿ ಲಗತ್ತು';
+  audio.multiple = false;
+  audio.style.display = 'none';
+  const voiceLabel = audio.labels[0];
+  voiceLabel.remove();
   const button = document.createElement('button');
   button.type = 'button';
   button.id = 'gram-photo-button';
-  button.textContent = 'Take complaint photo / ಫೋಟೋ ತೆಗೆಯಿರಿ';
+  button.textContent = 'Take photo / ಫೋಟೋ ತೆಗೆಯಿರಿ';
+  const photoBox = document.createElement('div');
+  photoBox.id = 'gramaphone-photo-box';
+  Object.assign(photoBox.style, {
+    border: '1px solid #d7c9da', borderRadius: '8px',
+    padding: '10px', margin: '10px 0', background: '#fff'
+  });
+  Object.assign(button.style, {
+    display: 'block', width: '100%', padding: '14px 16px',
+    border: '1px solid #d7c9da', borderRadius: '8px',
+    background: '#fff', color: '#431447', font: 'inherit',
+    fontWeight: '650', cursor: 'pointer', textAlign: 'center'
+  });
   const photos = document.createElement('div');
-  audio.before(button, photos);
-  audio.form.addEventListener('reset', () => photos.replaceChildren());
+  Object.assign(photos.style, { marginTop: '8px' });
+  photoBox.append(button, photos);
+  audio.before(photoBox);
+  const voiceBox = document.createElement('div');
+  voiceBox.id = 'gramaphone-voice-box';
+  Object.assign(voiceBox.style, {
+    border: '1px solid #d7c9da', borderRadius: '8px',
+    padding: '10px', margin: '10px 0', background: '#fff'
+  });
+  photoBox.after(voiceBox);
+  audio.form.addEventListener('reset', () => {
+    photos.replaceChildren();
+    voicePreview.replaceChildren();
+  });
+  const voiceButton = document.createElement('button');
+  voiceButton.type = 'button';
+  voiceButton.textContent = 'Record voice note / ಧ್ವನಿ ಟಿಪ್ಪಣಿ';
+  voiceButton.style.cssText = button.style.cssText;
+  voiceButton.id = 'gram-voice-button';
+  const voicePreview = document.createElement('div');
+  voicePreview.id = 'gram-voice-preview';
+  Object.assign(voicePreview.style, { marginTop: '8px' });
+  voiceBox.append(voiceButton, voicePreview);
+  voiceButton.onclick = () => {
+    if (voicePreview.querySelector('audio')) {
+      alert('Only one voice note is allowed per complaint.');
+      return;
+    }
+    const field = document.createElement('input');
+    field.type = 'file';
+    field.name = 'attachments';
+    field.accept = 'application/x-gramaphone-voice';
+    field.hidden = true;
+    audio.before(field);
+    field.oncancel = () => field.remove();
+    field.onchange = () => {
+      if (!field.files.length) { field.remove(); return; }
+      voicePreview.replaceChildren();
+      const player = document.createElement('audio');
+      player.controls = true;
+      player.src = URL.createObjectURL(field.files[0]);
+      player.style.width = '100%';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Delete recording / ಧ್ವನಿ ಅಳಿಸಿ';
+      remove.onclick = () => {
+        URL.revokeObjectURL(player.src);
+        field.remove();
+        voicePreview.replaceChildren();
+      };
+      voicePreview.append(player, remove);
+    };
+    field.click();
+  };
   button.onclick = () => {
     if (photos.querySelectorAll('input').length + audio.files.length >= 4) {
       alert('Up to four attachments per complaint.'); return;
@@ -44,11 +124,16 @@ const _photoControls = r'''
     field.oncancel = () => row.remove();
     field.onchange = () => {
       if (!field.files.length) { row.remove(); return; }
+      const preview = document.createElement('img');
+      preview.src = URL.createObjectURL(field.files[0]);
+      preview.style.cssText =
+          'display:block;width:100%;max-height:180px;object-fit:contain;' +
+          'margin-bottom:8px;border-radius:6px';
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = 'Remove / ತೆಗೆದುಹಾಕಿ';
       remove.onclick = () => row.remove();
-      row.append(document.createTextNode(field.files[0].name + ' '), remove);
+      row.append(preview, document.createTextNode(field.files[0].name + ' '), remove);
     };
     field.click();
   };
@@ -103,11 +188,88 @@ const _datePlaceholderScript = r'''
 })();
 ''';
 
+const _attachmentViewerScript = r'''
+(() => {
+  if (window.__gramaphoneAttachmentViewerInstalled) return;
+  window.__gramaphoneAttachmentViewerInstalled = true;
+  const close = () => {
+    const viewer = document.getElementById('gramaphone-attachment-viewer');
+    viewer?.querySelectorAll('audio').forEach(player => {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+    });
+    viewer?.remove();
+  };
+  window.open = (url) => {
+    close();
+    const overlay = document.createElement('div');
+    overlay.id = 'gramaphone-attachment-viewer';
+    overlay.innerHTML =
+      '<div class="gramaphone-viewer-bar">' +
+      '<span>Attachment / ಲಗತ್ತು</span>' +
+      '<button type="button" aria-label="Close attachment">×</button></div>' +
+      '<div class="gramaphone-viewer-body"></div>';
+    Object.assign(overlay.style, {
+      position: 'fixed', inset: '0', zIndex: '2147483647',
+      background: '#19131a', display: 'flex', flexDirection: 'column'
+    });
+    const bar = overlay.querySelector('.gramaphone-viewer-bar');
+    Object.assign(bar.style, {
+      minHeight: '56px', padding: '0 16px', display: 'flex',
+      alignItems: 'center', justifyContent: 'space-between',
+      background: '#431447', color: '#fff', fontSize: '18px',
+      fontWeight: '700'
+    });
+    const button = bar.querySelector('button');
+    Object.assign(button.style, {
+      border: '0', background: 'transparent', color: '#ffb91b',
+      fontSize: '36px', lineHeight: '1', cursor: 'pointer'
+    });
+    button.onclick = close;
+    overlay.onclick = (event) => { if (event.target === overlay) close(); };
+    const body = overlay.querySelector('.gramaphone-viewer-body');
+    Object.assign(body.style, {
+      flex: '1', display: 'flex', alignItems: 'center',
+      justifyContent: 'center', overflow: 'auto', padding: '12px'
+    });
+    const target = new URL(url, document.baseURI);
+    const filename = target.searchParams.get('link') || target.pathname;
+    const isAudio = /\.(m4a|mp4|mp3|wav|ogg|webm|3gp|aac)$/i.test(filename);
+    const media = document.createElement(isAudio ? 'audio' : 'img');
+    if (isAudio) {
+      media.controls = true;
+      media.preload = 'metadata';
+      media.setAttribute('aria-label', 'Voice note');
+      media.style.width = '100%';
+    } else {
+      media.alt = 'Attachment preview';
+      Object.assign(media.style, {maxWidth: '100%', maxHeight: '100%', objectFit: 'contain'});
+    }
+    media.onerror = () => {
+      if (body.querySelector('[role="alert"]')) return;
+      const notice = document.createElement('p');
+      notice.setAttribute('role', 'alert');
+      notice.style.color = '#fff';
+      notice.textContent = 'Unable to load this attachment. Please close and reopen it.';
+      body.append(notice);
+    };
+    media.src = target.href;
+    body.append(media);
+    document.body.appendChild(overlay);
+  };
+})();
+''';
+
 class PortalScreen extends StatefulWidget {
   const PortalScreen({
     super.key,
     required this.uri,
+    this.kannada = false,
+    this.officerDashboard = false,
   });
+  final bool officerDashboard;
+  final bool kannada;
 
   final Uri? uri;
 
@@ -120,6 +282,43 @@ class _PortalScreenState extends State<PortalScreen> {
   late final Uri? _uri;
   bool _isLoading = true;
   String? _errorMessage;
+  bool _loggingOut = false;
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+    setState(() => _loggingOut = true);
+    try {
+      final result = await _filePickerChannel.invokeMethod<String>(
+        'officerLogout',
+        {'endpoint': AppConfig.officerAuthUri.toString()},
+      );
+      if (result == null || jsonDecode(result)['success'] != true) {
+        throw StateError('Logout failed');
+      }
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => OfficerLoginScreen(
+            kannada: widget.kannada,
+            restoreSession: false,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loggingOut = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.kannada
+                  ? 'ನಿರ್ಗಮಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+                  : 'Could not log out. Please try again.',
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -142,6 +341,21 @@ class _PortalScreenState extends State<PortalScreen> {
   Future<void> _configureAndLoad(Uri uri) async {
     try {
       await _controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await _controller.addJavaScriptChannel(
+        'GramaphoneOfficer',
+        onMessageReceived: (message) {
+          if (message.message == 'logout' && mounted) {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) => OfficerLoginScreen(
+                  kannada: widget.kannada,
+                  restoreSession: false,
+                ),
+              ),
+            );
+          }
+        },
+      );
       final platformController = _controller.platform;
       if (platformController is AndroidWebViewController) {
         await platformController.setOnShowFileSelector(_selectFiles);
@@ -163,7 +377,11 @@ class _PortalScreenState extends State<PortalScreen> {
                 pageUri?.port == uri.port) {
               try {
                 await _controller.runJavaScript(_datePlaceholderScript);
-                if (pageUri == _uri && pageUri?.scheme == 'https') {
+                await _controller.runJavaScript(_attachmentViewerScript);
+                if (pageUri?.path.endsWith('/citizen.html') == true) {
+                  await _controller.runJavaScript(_mobileCitizenMarkerScript);
+                }
+                if (pageUri?.scheme == 'https') {
                   await _controller.runJavaScript(_photoControls);
                 }
               } catch (error, stackTrace) {
@@ -226,12 +444,24 @@ class _PortalScreenState extends State<PortalScreen> {
     final kind = params.acceptTypes.length == 1
         ? photoTypes[params.acceptTypes.first]
         : null;
-    if (kind != null) {
+    if (params.acceptTypes.any(
+      (type) =>
+          type == 'application/x-gramaphone-voice' || type.startsWith('audio/'),
+    )) {
       final page = Uri.tryParse(await _controller.currentUrl() ?? '');
       if (page != _uri || page?.scheme != 'https') return const [];
       return await _filePickerChannel.invokeListMethod<String>(
-            'capturePhoto', {'label': kind},
-          ) ?? const [];
+            'recordVoiceNote',
+          ) ??
+          const [];
+    }
+    if (kind != null) {
+      final page = Uri.tryParse(await _controller.currentUrl() ?? '');
+      if (page != _uri || page?.scheme != 'https') return const [];
+      return await _filePickerChannel.invokeListMethod<String>('capturePhoto', {
+            'label': kind,
+          }) ??
+          const [];
     }
 
     final selectedFiles = await _filePickerChannel.invokeListMethod<String>(
@@ -276,6 +506,21 @@ class _PortalScreenState extends State<PortalScreen> {
         statusBarBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
+        appBar: widget.officerDashboard
+            ? AppBar(
+                automaticallyImplyLeading: false,
+                actions: [
+                  TextButton.icon(
+                    onPressed: _loggingOut ? null : _logout,
+                    icon: const Icon(Icons.logout),
+                    label: Text(widget.kannada ? 'ನಿರ್ಗಮಿಸಿ' : 'Log out'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.onPrimary,
+                    ),
+                  ),
+                ],
+              )
+            : null,
         backgroundColor: theme.colorScheme.primary,
         body: SafeArea(
           top: true,
@@ -284,8 +529,7 @@ class _PortalScreenState extends State<PortalScreen> {
               ? const _PortalMessage(
                   icon: Icons.link_off,
                   title: 'Portal URL is invalid',
-                  message:
-                      'Use an HTTPS portal address, then restart the app.',
+                  message: 'Use an HTTPS portal address, then restart the app.',
                 )
               : _errorMessage != null
               ? _PortalMessage(
@@ -302,19 +546,6 @@ class _PortalScreenState extends State<PortalScreen> {
                         alignment: Alignment.topCenter,
                         child: LinearProgressIndicator(),
                       ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Material(
-                        color: theme.colorScheme.surface.withValues(alpha: 0.8),
-                        shape: const CircleBorder(),
-                        child: IconButton(
-                          onPressed: _retry,
-                          tooltip: 'Reload page',
-                          icon: const Icon(Icons.refresh),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
         ),

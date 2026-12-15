@@ -1297,11 +1297,15 @@
                 function renderViewReportAttachments(row) {
                     var $wrap = $("#viewReportAttachmentLinks").empty();
                     var items = [];
+                    var photoIndex = 0;
 
                     if (row.pdo_file_paths) {
                         String(row.pdo_file_paths).split(",").forEach(function (p) {
-                            if (p.trim())
-                                items.push({label: "Complaint Attachment", path: p.trim(), icon: "\uD83D\uDCCE"});
+                            if (p.trim()) {
+                                var path = p.trim();
+                                var audio = /\.(m4a|mp4|mp3|wav|ogg|webm|3gp|aac)$/i.test(path);
+                                items.push({label: audio ? "Voice note" : "Photo" + (++photoIndex > 1 ? " " + photoIndex : ""), path: path, icon: audio ? "\uD83C\uDFA4" : "\uD83D\uDCF7"});
+                            }
                         });
                     }
                     if (row.pdo_before_image_path)

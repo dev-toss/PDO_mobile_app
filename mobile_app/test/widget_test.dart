@@ -32,17 +32,6 @@ void main() {
 
     expect(find.text('Gramaphone Chitradurga'), findsOneWidget);
     expect(find.text('I am a citizen'), findsOneWidget);
-    await tester.tap(find.text('I am an officer'));
-    await tester.pumpAndSettle();
-    final buttons = find.descendant(
-      of: find.byType(OutlinedButton),
-      matching: find.byType(Text),
-    );
-    expect(tester.widgetList<Text>(buttons).map((label) => label.data), [
-      'Open Nodal Officer dashboard',
-      'Open PDO dashboard',
-      'Open EO dashboard',
-      'Open CEO dashboard',
-    ]);
+    expect(find.text('I am an officer'), findsOneWidget);
   });
 }

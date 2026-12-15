@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.BufferedInputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.charset.StandardCharsets;
@@ -186,8 +187,11 @@ public class CitizenComplaintServlet extends HttpServlet {
             if (conn == null) {
                 throw new IllegalStateException("Database connection unavailable");
             }
+            String procedure = isMobileCitizenRequest(request)
+                    ? "sp_citizen_mobile_complaint_create_for_account"
+                    : "sp_citizen_complaint_create_for_account";
             try (CallableStatement stmt = conn.prepareCall(
-                    "{call sp_citizen_complaint_create_for_account(?,?,?,?,?,?,?,?)}")) {
+                    "{call " + procedure + "(?,?,?,?,?,?,?,?)}")) {
                 stmt.setString(1, phone);
                 stmt.setString(2, name);
                 stmt.setString(3, taluka);
@@ -203,6 +207,14 @@ public class CitizenComplaintServlet extends HttpServlet {
                     ticketId = rs.getString("ticket_id");
                 }
             }
+            if (!isMobileCitizenRequest(request)) {
+                try {
+                    TicketAudit.record(conn, ticketId, "COMPLAINT_CREATED", phone,
+                            null, "PDO_ASSIGN_PENDING", null, null);
+                } catch (SQLException auditError) {
+                    Config.log("Ticket created without audit row: " + ticketId);
+                }
+            }
         }
 
         String attachmentWarning = saveAndAttachFiles(attachmentParts, ticketId);
@@ -210,6 +222,17 @@ public class CitizenComplaintServlet extends HttpServlet {
         result.put("ticketId", ticketId);
         result.put("attachmentWarning", attachmentWarning);
         return response(true, result);
+    }
+
+    private boolean isMobileCitizenRequest(HttpServletRequest request) {
+        if (request.getCookies() == null) return false;
+        for (javax.servlet.http.Cookie cookie : request.getCookies()) {
+            if ("pdo_mobile_app".equals(cookie.getName())
+                    && "1".equals(cookie.getValue())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<Part> getAttachments(HttpServletRequest request) throws IOException, ServletException {
@@ -220,10 +243,8 @@ public class CitizenComplaintServlet extends HttpServlet {
             if (!"attachments".equals(part.getName()) || part.getSize() == 0) {
                 continue;
             }
-            String contentType = part.getContentType();
-            String normalizedType = contentType == null
-                    ? "" : contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
-            if (!ALLOWED_MEDIA_TYPES.containsKey(normalizedType)) {
+            String normalizedType = resolveMediaType(part);
+            if (normalizedType == null) {
                 throw new IllegalArgumentException("Only image and audio attachments are supported");
             }
             totalSize += part.getSize();
@@ -236,6 +257,63 @@ public class CitizenComplaintServlet extends HttpServlet {
             throw new IllegalArgumentException("Attachments must total no more than 20 MB");
         }
         return attachments;
+    }
+
+    private String resolveMediaType(Part part) throws IOException {
+        String declaredType = part.getContentType();
+        String normalizedType = declaredType == null
+                ? "" : declaredType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
+        if (ALLOWED_MEDIA_TYPES.containsKey(normalizedType)) {
+            return normalizedType;
+        }
+
+        byte[] header = new byte[16];
+        int length;
+        try (InputStream input = new BufferedInputStream(part.getInputStream())) {
+            length = input.read(header);
+        }
+        if (length >= 3 && (header[0] & 0xff) == 0xff
+                && (header[1] & 0xff) == 0xd8 && (header[2] & 0xff) == 0xff) {
+            return "image/jpeg";
+        }
+        if (length >= 8 && header[0] == (byte) 0x89 && header[1] == 'P'
+                && header[2] == 'N' && header[3] == 'G'
+                && header[4] == 0x0d && header[5] == 0x0a
+                && header[6] == 0x1a && header[7] == 0x0a) {
+            return "image/png";
+        }
+        if (length >= 12 && header[0] == 'R' && header[1] == 'I'
+                && header[2] == 'F' && header[3] == 'F'
+                && header[8] == 'W' && header[9] == 'E'
+                && header[10] == 'B' && header[11] == 'P') {
+            return "image/webp";
+        }
+        if (length >= 12 && header[0] == 'R' && header[1] == 'I'
+                && header[2] == 'F' && header[3] == 'F'
+                && header[8] == 'W' && header[9] == 'A'
+                && header[10] == 'V' && header[11] == 'E') {
+            return "audio/wav";
+        }
+        if (length >= 4 && header[0] == 'O' && header[1] == 'g'
+                && header[2] == 'g' && header[3] == 'S') {
+            return "audio/ogg";
+        }
+        if (length >= 4 && header[0] == 'I' && header[1] == 'D'
+                && header[2] == '3') {
+            return "audio/mpeg";
+        }
+        if (length >= 2 && (header[0] & 0xff) == 0xff
+                && (header[1] & 0xe0) == 0xe0) {
+            return "audio/mpeg";
+        }
+        if (length >= 8 && header[4] == 'f' && header[5] == 't'
+                && header[6] == 'y' && header[7] == 'p') {
+            String fileName = part.getSubmittedFileName();
+            if (fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".m4a")) {
+                return "audio/mp4";
+            }
+        }
+        return null;
     }
 
     private String saveAndAttachFiles(List<Part> attachments, String ticketId) {
@@ -251,7 +329,10 @@ public class CitizenComplaintServlet extends HttpServlet {
             }
 
             for (Part part : attachments) {
-                String contentType = part.getContentType().toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
+                String contentType = resolveMediaType(part);
+                if (contentType == null) {
+                    throw new IllegalArgumentException("Unsupported attachment media type");
+                }
                 String fileName = UUID.randomUUID().toString().replace("-", "")
                         + ALLOWED_MEDIA_TYPES.get(contentType);
                 try (InputStream input = part.getInputStream()) {
@@ -265,6 +346,7 @@ public class CitizenComplaintServlet extends HttpServlet {
                 if (conn == null) {
                     throw new IllegalStateException("Database connection unavailable");
                 }
+                conn.setAutoCommit(false);
                 try (PreparedStatement stmt = conn.prepareStatement(
                         "UPDATE pdo_crm_data SET pdo_file_paths = ? WHERE pdo_ticket_id = ?")) {
                     stmt.setString(1, paths);
@@ -273,6 +355,12 @@ public class CitizenComplaintServlet extends HttpServlet {
                         throw new IllegalStateException("Could not associate attachments with complaint");
                     }
                 }
+                for (String relativePath : storedPaths) {
+                    TicketAudit.record(conn, ticketId, "MEDIA_UPLOADED", "Citizen",
+                            null, null, relativePath.toLowerCase(Locale.ROOT).endsWith(".m4a")
+                                    ? "VOICE_NOTE" : "PHOTO", relativePath);
+                }
+                conn.commit();
             }
             return "";
         } catch (Exception e) {

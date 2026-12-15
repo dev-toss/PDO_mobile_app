@@ -644,6 +644,10 @@
                     <div class="stat-label"><span class="stat-icon">&#128203;</span>Assigned</div>
                     <div class="stat-value" id="statAssigned">0</div>
                 </div>
+                <div class="stat-card assigned" data-stage="New Citizen">
+                    <div class="stat-label"><span class="stat-icon">&#128100;</span>New Citizen</div>
+                    <div class="stat-value" id="statNewCitizen">0</div>
+                </div>
                 <div class="stat-card approved" data-stage="Approved">
                     <div class="stat-label"><span class="stat-icon">&#10003;</span>Approved</div>
                     <div class="stat-value" id="statApproved">0</div>
@@ -737,7 +741,7 @@
 
                     <div class="modal-row">
                         <div class="field">
-                            <label>Caller Number</label>
+                            <label id="personNumberLabel">Caller Number</label>
                             <input type="text" id="mCallerNumber" readonly />
                         </div>
                         <div class="field">
@@ -748,6 +752,12 @@
                             <label>Taluka / Gram Panchayat</label>
                             <input type="text" id="mLocation" readonly />
                         </div>
+                    </div>
+
+                    <div class="review-block">
+                        <div class="review-block-title">Citizen Complaint</div>
+                        <textarea id="mComplaintDescription" readonly
+                            placeholder="Citizen's complaint description will appear here"></textarea>
                     </div>
 
                     <div class="review-block">
@@ -897,7 +907,10 @@
 
                     rows = allRows.filter(function (r) {
                         var passStage = true;
-                        if (activeStage) {
+                        if (activeStage === "New Citizen") {
+                            passStage = String(r["Created By"] || "").toLowerCase() === "citizen"
+                                && String(r["Current Status "] || "").toUpperCase() === "PDO_ACCEPTANCE_PENDING";
+                        } else if (activeStage) {
                             var stageVal = r["Ticket Stage"];
                             passStage = String(stageVal || "").toLowerCase() === activeStage.toLowerCase();
                         }
@@ -924,6 +937,7 @@
 
                 function computeStats() {
                     var counts = {"Assigned": 0, "Approved": 0, "Rejected": 0};
+                    var newCitizen = 0;
                     var breach = 0;
 
                     allRows.forEach(function (r) {
@@ -934,12 +948,17 @@
                         if (String(r["SLA Breach"]).toLowerCase() === "yes") {
                             breach++;
                         }
+                        if (String(r["Created By"] || "").toLowerCase() === "citizen"
+                                && String(r["Current Status "] || "").toUpperCase() === "PDO_ACCEPTANCE_PENDING") {
+                            newCitizen++;
+                        }
                     });
 
                     $("#statAssigned").text(counts["Assigned"]);
                     $("#statApproved").text(counts["Approved"]);
                     $("#statRejected").text(counts["Rejected"]);
                     $("#statBreach").text(breach);
+                    $("#statNewCitizen").text(newCitizen);
                 }
 
                 function compareValues(a, b) {
@@ -1005,7 +1024,16 @@
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
-                        var $th = $("<th></th>").text(c);
+                        var label = c;
+                        if (c === "Caller Number" || c === "Caller Name") {
+                            var citizen = allRows.length > 0 && allRows.every(function (item) {
+                                return String(item["Created By"] || "").toLowerCase() === "citizen";
+                            });
+                            label = citizen
+                                ? c.replace("Caller", "Citizen")
+                                : c;
+                        }
+                        var $th = $("<th></th>").text(label);
                         if (sortColumn === c) {
                             $th.append($("<span></span>").addClass("sort-arrow").text(sortDirection === "asc" ? "▲" : "▼"));
                         }
@@ -1176,11 +1204,15 @@
                 function renderAttachmentLinks(row) {
                     var $wrap = $("#attachmentLinks").empty();
                     var items = [];
+                    var photoIndex = 0;
 
                     if (row.pdo_file_paths) {
                         String(row.pdo_file_paths).split(",").forEach(function (p) {
-                            if (p.trim())
-                                items.push({label: "Attachment", path: p.trim(), icon: "\uD83D\uDCCE"});
+                            if (p.trim()) {
+                                var path = p.trim();
+                                var audio = /\.(m4a|mp4|mp3|wav|ogg|webm|3gp|aac)$/i.test(path);
+                                items.push({label: audio ? "Voice note" : "Photo" + (++photoIndex > 1 ? " " + photoIndex : ""), path: path, icon: audio ? "\uD83C\uDFA4" : "\uD83D\uDCF7"});
+                            }
                         });
                     }
                     if (row.pdo_before_image_path)
@@ -1196,7 +1228,7 @@
                     items.forEach(function (item, idx) {
                         var $chip = $("<button></button>")
                                 .addClass("attachment-chip")
-                                .html('<span class="chip-icon">' + item.icon + '</span>' + item.label + (items.length > 1 ? " " + (idx + 1) : ""))
+                                .html('<span class="chip-icon">' + item.icon + '</span>' + item.label + (item.label === "Voice note" ? "" : (items.length > 1 ? " " + (idx + 1) : "")))
                                 .on("click", function () {
                                     window.open("FileDownload?link=" + encodeURIComponent(item.path), "_blank");
                                 });
@@ -1207,13 +1239,14 @@
                 function setDecisionState(row) {
                     var stage = row["Ticket Stage"];
                     var rawStatus = row.pdo_complaint_status || row["Complaint Status"] || "";
+                    var canDecide = rawStatus === "EO_REVIEW_PENDING";
                     var decided = stage === "Approved" || stage === "Rejected" || isDecidedStatus(rawStatus);
 
                     $("#approvedBadge").toggle(stage === "Approved" || rawStatus === "Closed");
                     $("#rejectedBadge").toggle(stage === "Rejected" && rawStatus !== "Escalated to CEO");
                     $("#escalatedBadge").toggle(rawStatus === "Escalated to CEO");
-                    $("#decisionRow").toggle(!decided);
-                    $("#mEoRemarks").prop("readonly", decided);
+                    $("#decisionRow").toggle(canDecide && !decided);
+                    $("#mEoRemarks").prop("readonly", !canDecide || decided);
                     if (decided) {
                         $("#mEoRemarks").val(row["EO Remarks"] || "");
                     }
@@ -1234,15 +1267,27 @@
                                     });
                                 }
 
-                                var status = freshRow.pdo_complaint_status || "";
+                                var status = freshRow.pdo_current_status
+                                    || freshRow["Current Status "]
+                                    || "";
+                                var canDecide = status === "EO_REVIEW_PENDING";
                                 var decided = isDecidedStatus(status);
 
                                 $("#approvedBadge").toggle(status === "Closed");
                                 $("#rejectedBadge").toggle(status === "Rejected by EO");
                                 $("#escalatedBadge").toggle(status === "Escalated to CEO");
-                                $("#decisionRow").toggle(!decided);
-                                $("#mEoRemarks").prop("readonly", decided);
+                                $("#decisionRow").toggle(canDecide && !decided);
+                                $("#mEoRemarks").prop("readonly", !canDecide || decided);
+                                if (!canDecide && !decided) {
+                                    $("#mEoRemarks").attr(
+                                        "placeholder",
+                                        "Available after PDO submits the completed work"
+                                    );
+                                }
                                 $("#mEoRemarks").val(decided ? (freshRow.pdo_eo_remarks || "") : "");
+                                $("#mComplaintDescription").val(
+                                    freshRow.pdo_complaint_remarks || ""
+                                );
 
                                 if (freshRow.pdo_pdo_remark) {
                                     $("#mPdoRemarks").val(freshRow.pdo_pdo_remark);
@@ -1259,6 +1304,8 @@
                     currentTicketId = row["Ticket ID"] || row.pdo_ticket_id || row[columns[1]];
 
                     $("#modalTicketChip").text("#" + currentTicketId);
+                    var isCitizen = String(row["Created By"] || "").toLowerCase() === "citizen";
+                    $("#personNumberLabel").text(isCitizen ? "Citizen Number" : "Caller Number");
                     $("#mCallerNumber").val(row["Caller Number"] || "");
                     $("#mCategory").val(row["Issue Category"] || "");
 
@@ -1267,6 +1314,7 @@
                     $("#mLocation").val([taluka, gp].filter(Boolean).join(" / "));
 
                     $("#mPdoRemarks").val(row["PDO Remark"] || "");
+                    $("#mComplaintDescription").val(row["Complaint Remarks"] || "");
                     $("#mEoRemarks").val("");
 
                     renderAttachmentLinks(row);
@@ -1431,5 +1479,6 @@
             });
         </script>
 
+        <script src="officer-dashboard-controls.js"></script>
     </body>
 </html>

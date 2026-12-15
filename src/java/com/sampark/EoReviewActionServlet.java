@@ -49,7 +49,8 @@ public class EoReviewActionServlet extends HttpServlet {
             String ticketId = body.optString("ticketId", "").trim();
             String decision = body.optString("decision", "").trim();
             String remarks = body.optString("remarks", "").trim();
-            String username = body.optString("username", "").trim();
+            String username = OfficerAuthServlet.identityOrRequestValue(
+                    req, body.optString("username", "").trim());
 
             if (ticketId.isEmpty()) {
                 json.put("success", false);
@@ -63,6 +64,8 @@ public class EoReviewActionServlet extends HttpServlet {
             }
 
             conn = Config.getConnection();
+            conn.setAutoCommit(false);
+            String previousStatus = TicketAudit.status(conn, ticketId);
             CallableStatement stmt = conn.prepareCall("call sp_eo_review_action(?,?,?,?)");
 
             stmt.setString(1, ticketId);
@@ -79,11 +82,19 @@ public class EoReviewActionServlet extends HttpServlet {
             }
             rs.close();
             stmt.close();
+            String newStatus = TicketAudit.status(conn, ticketId);
+            if (!previousStatus.equals(newStatus)) {
+                TicketAudit.record(conn, ticketId, "Approve".equalsIgnoreCase(decision)
+                        ? "EO_APPROVED" : "EO_REJECTED", username,
+                        previousStatus, newStatus, null, null);
+            }
+            conn.commit();
 
             json.put("success", true);
             json.put("result", message);
 
         } catch (Exception e) {
+            if (conn != null) try { conn.rollback(); } catch (Exception ignored) {}
             json.put("success", false);
             json.put("result", e.getMessage());
             Config.log("ERROR ON EO review action: " + Config.getStackTrace(e));

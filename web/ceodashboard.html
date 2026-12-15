@@ -887,6 +887,7 @@
 
         <div class="ticket-menu" id="ticketMenu">
             <button class="ticket-menu-item" id="menuViewHistory"><span>&#128337;</span>View History</button>
+            <button class="ticket-menu-item" id="menuViewComplaint"><span>&#128065;</span>View Complaint</button>
             <button class="ticket-menu-item" id="menuUploadReport" style="display:none;"><span>&#128228;</span>Upload Report</button>
             <button class="ticket-menu-item" id="menuViewReport" style="display:none;"><span>&#128196;</span>View Report</button>
         </div>
@@ -903,7 +904,7 @@
 
                     <div class="modal-row">
                         <div class="field">
-                            <label>Caller Number</label>
+                            <label id="personNumberLabel">Caller Number</label>
                             <input type="text" id="mCallerNumber" readonly />
                         </div>
                         <div class="field">
@@ -976,6 +977,10 @@
                     </span>
                 </div>
                 <div class="modal-body">
+                    <div class="review-block">
+                        <div class="review-block-title">Complaint Details</div>
+                        <div id="viewReportDetails" class="complaint-details"></div>
+                    </div>
                     <div class="review-block">
                         <div class="review-block-title">All Attachments</div>
                         <div class="attachment-list" id="viewReportAttachmentLinks"></div>
@@ -1395,7 +1400,16 @@
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
-                        var $th = $("<th></th>").text(c);
+                        var label = c;
+                        if (c === "Caller Number" || c === "Caller Name") {
+                            var citizen = allRows.length > 0 && allRows.every(function (item) {
+                                return String(item["Created By"] || "").toLowerCase() === "citizen";
+                            });
+                            label = citizen
+                                ? c.replace("Caller", "Citizen")
+                                : c;
+                        }
+                        var $th = $("<th></th>").text(label);
                         if (sortColumn === c) {
                             $th.append($("<span></span>").addClass("sort-arrow").text(sortDirection === "asc" ? "▲" : "▼"));
                         }
@@ -1608,11 +1622,15 @@
                 function renderAttachmentLinks(row) {
                     var $wrap = $("#attachmentLinks").empty();
                     var items = [];
+                    var photoIndex = 0;
 
                     if (row.pdo_file_paths) {
                         String(row.pdo_file_paths).split(",").forEach(function (p) {
-                            if (p.trim())
-                                items.push({label: "Complaint Attachment", path: p.trim(), icon: "\uD83D\uDCCE"});
+                            if (p.trim()) {
+                                var path = p.trim();
+                                var audio = /\.(m4a|mp4|mp3|wav|ogg|webm|3gp|aac)$/i.test(path);
+                                items.push({label: audio ? "Voice note" : "Photo" + (++photoIndex > 1 ? " " + photoIndex : ""), path: path, icon: audio ? "\uD83C\uDFA4" : "\uD83D\uDCF7"});
+                            }
                         });
                     }
                     if (row.pdo_before_image_path)
@@ -1643,11 +1661,15 @@
                 function renderViewReportAttachments(row) {
                     var $wrap = $("#viewReportAttachmentLinks").empty();
                     var items = [];
+                    var photoIndex = 0;
 
                     if (row.pdo_file_paths) {
                         String(row.pdo_file_paths).split(",").forEach(function (p) {
-                            if (p.trim())
-                                items.push({label: "Complaint Attachment", path: p.trim(), icon: "\uD83D\uDCCE"});
+                            if (p.trim()) {
+                                var path = p.trim();
+                                var audio = /\.(m4a|mp4|mp3|wav|ogg|webm|3gp|aac)$/i.test(path);
+                                items.push({label: audio ? "Voice note" : "Photo" + (++photoIndex > 1 ? " " + photoIndex : ""), path: path, icon: audio ? "\uD83C\uDFA4" : "\uD83D\uDCF7"});
+                            }
                         });
                     }
                     if (row.pdo_before_image_path)
@@ -1681,6 +1703,17 @@
                     var ticketId = row["Ticket ID"];
 
                     $("#viewReportTicketChip").text("#" + ticketId);
+                    $("#viewReportDetails").html(
+                        "<div><b>Caller:</b> " + (row["Caller Number"] || "") + "</div>" +
+                        "<div><b>Category:</b> " + (row["Issue Category"] || "") + "</div>" +
+                        "<div><b>Location:</b> " + (row["Taluka"] || "") + " / " + (row["Gram Panchayat"] || "") + "</div>" +
+                        "<div><b>Status:</b> " + (row["Current Status "] || row["Ticket Stage"] || "") + "</div>" +
+                        "<div><b>Submitted by:</b> " + (row["Created By"] || "") + "</div>" +
+                        "<div><b>Complaint:</b> " + (row["Complaint Remarks"] || "") + "</div>"
+                    );
+                    $("#viewReportModalOverlay .modal-header > span:first-child").text(
+                        row["Ticket Stage"] === "CEO Closed" ? "View Report" : "View Complaint"
+                    );
                     $("#viewReportAttachmentLinks").empty();
                     $("#viewReportModalOverlay").addClass("open");
 
@@ -1693,6 +1726,14 @@
                                     cols.forEach(function (c, i) {
                                         freshRow[c] = r[i];
                                     });
+                                    $("#viewReportDetails").html(
+                                        "<div><b>Caller:</b> " + (freshRow.pdo_caller_number || row["Caller Number"] || "") + "</div>" +
+                                        "<div><b>Category:</b> " + (freshRow.issue_category || row["Issue Category"] || "") + "</div>" +
+                                        "<div><b>Location:</b> " + (freshRow.pdo_taluka || "") + " / " + (freshRow.pdo_gram_panchayat || "") + "</div>" +
+                                        "<div><b>Status:</b> " + (freshRow.pdo_current_status || "") + "</div>" +
+                                        "<div><b>Submitted by:</b> " + (freshRow.pdo_created_by || "") + "</div>" +
+                                        "<div><b>Complaint:</b> " + (freshRow.pdo_complaint_remarks || "") + "</div>"
+                                    );
                                     renderViewReportAttachments(freshRow);
                                 } else {
                                     renderViewReportAttachments({});
@@ -1754,6 +1795,14 @@
                     }
                 });
 
+                $("#menuViewComplaint").on("click", function () {
+                    var r = menuRow;
+                    closeTicketMenu();
+                    if (r) {
+                        openViewReportModal(r);
+                    }
+                });
+
                 $("#menuViewReport").on("click", function () {
                     var r = menuRow;
                     closeTicketMenu();
@@ -1767,6 +1816,8 @@
                     currentTicketId = row["Ticket ID"];
 
                     $("#modalTicketChip").text("#" + currentTicketId);
+                    var isCitizen = String(row["Created By"] || "").toLowerCase() === "citizen";
+                    $("#personNumberLabel").text(isCitizen ? "Citizen Number" : "Caller Number");
                     $("#mCallerNumber").val(row["Caller Number"] || "");
                     $("#mCategory").val(row["Issue Category"] || "");
 
@@ -1911,5 +1962,6 @@
             });
         </script>
 
+        <script src="officer-dashboard-controls.js"></script>
     </body>
 </html>

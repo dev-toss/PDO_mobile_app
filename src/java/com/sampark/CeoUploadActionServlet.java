@@ -126,7 +126,8 @@ public class CeoUploadActionServlet extends HttpServlet {
         try {
             String ticketId = getPartValue(req, "ticketId");
             String remarks = getPartValue(req, "remarks");
-            String username = getPartValue(req, "username");
+            String username = OfficerAuthServlet.identityOrRequestValue(
+                    req, getPartValue(req, "username"));
 
             if (ticketId.isEmpty()) {
                 json.put("success", false);
@@ -149,6 +150,7 @@ public class CeoUploadActionServlet extends HttpServlet {
             }
 
             conn = Config.getConnection();
+            conn.setAutoCommit(false);
             CallableStatement stmt = conn.prepareCall("call sp_ceo_upload_action(?,?,?,?)");
             stmt.setString(1, ticketId);
             stmt.setString(2, storedPath);
@@ -166,10 +168,16 @@ public class CeoUploadActionServlet extends HttpServlet {
             }
             rs.close();
             stmt.close();
+            if (ok) {
+                TicketAudit.record(conn, ticketId, "CEO_REPORT_UPLOADED", username,
+                        "CEO_REVIEW_PENDING", "CEO_ACTION_TAKEN", "REPORT", storedPath);
+            }
+            conn.commit();
 
             json.put("success", ok);
             json.put("result", message);
         } catch (Exception e) {
+            if (conn != null) try { conn.rollback(); } catch (Exception ignored) {}
             json.put("success", false);
             json.put("result", e.getMessage());
             Config.log("ERROR ON CEO upload action: " + Config.getStackTrace(e));

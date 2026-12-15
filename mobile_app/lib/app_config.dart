@@ -5,6 +5,10 @@ abstract final class AppConfig {
     'CITIZEN_PORTAL_WEB_URL',
     defaultValue: '$_portalBase/citizen.html',
   );
+  static const officerAuthWebUrl = String.fromEnvironment(
+    'OFFICER_AUTH_URL',
+    defaultValue: '$_portalBase/officer-auth',
+  );
   static const nodalDashboardWebUrl = String.fromEnvironment(
     'NODAL_DASHBOARD_WEB_URL',
     defaultValue: '$_portalBase/index.html',
@@ -23,6 +27,7 @@ abstract final class AppConfig {
   );
 
   static Uri? get citizenPortalUri => _webUri(citizenPortalWebUrl);
+  static Uri? get officerAuthUri => _webUri(officerAuthWebUrl);
 
   static Uri? get nodalDashboardUri => _webUri(nodalDashboardWebUrl);
 

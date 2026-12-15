@@ -12,7 +12,6 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -21,13 +20,25 @@ public class Api extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    public JSONObject getDynamicProcedureData(JSONObject recvRequest) {
+    public JSONObject getDynamicProcedureData(HttpServletRequest request, JSONObject recvRequest) {
         JSONObject json = new JSONObject();
         JSONArray list = new JSONArray();
         Connection conn = null;
 
         try {
             JSONArray params = recvRequest.getJSONArray("procedure_param");
+            String procedureName = recvRequest.getString("procedure_name");
+            String role = OfficerAuthServlet.sessionRole(request);
+            if (role != null && !OfficerAuthFilter.procedureAllowed(role, procedureName)) {
+                return new JSONObject().put("success", false).put("result", "Not authorized for this operation");
+            }
+            if (role != null) {
+                String identity = OfficerAuthServlet.dashboardIdentity(request);
+                int identityIndex = identityParameterIndex(procedureName);
+                if (identityIndex >= 0 && identityIndex < params.length()) {
+                    params.put(identityIndex, identity);
+                }
+            }
 
             StringBuilder paramBuilder = new StringBuilder();
             for (int index = 0; index < params.length(); ++index) {
@@ -38,7 +49,7 @@ public class Api extends HttpServlet {
             }
             String paramString = paramBuilder.toString();
 
-            String sql = "call " + recvRequest.getString("procedure_name") + "(" + paramString + ")";
+            String sql = "call " + procedureName + "(" + paramString + ")";
             conn = Config.getConnection(); 
             PreparedStatement stmt = conn.prepareCall(sql);
 
@@ -93,6 +104,17 @@ public class Api extends HttpServlet {
         return json;
     }
 
+    private static int identityParameterIndex(String procedureName) {
+        switch (procedureName.toLowerCase(java.util.Locale.ROOT)) {
+            case "sp_data_nodal_rtm":
+            case "sp_data_pdo_rtm":
+            case "sp_data_eo_rtm":
+            case "sp_data_ceo_rtm": return 5;
+            case "sp_data_nodal_assign_eo": return 3;
+            default: return -1;
+        }
+    }
+
     @Override
     public void destroy() {
         Config.closeConnection();
@@ -118,8 +140,6 @@ public class Api extends HttpServlet {
         response.setCharacterEncoding("UTF-8");
 
         PrintWriter out = null;
-        HttpSession session = request.getSession(true);
-
         try {
             String ipAddress = request.getHeader("X-FORWARDED-FOR");
             if (ipAddress == null) {
@@ -144,7 +164,7 @@ public class Api extends HttpServlet {
                 Config.log("Incoming body from " + ipAddress + ": " + requestBody);
 
                 JSONObject requestJSON = new JSONObject(requestBody);
-                JSONObject result = getDynamicProcedureData(requestJSON);
+                JSONObject result = getDynamicProcedureData(request, requestJSON);
 
                 out.print(result.toString());
             } catch (Exception ex) {

@@ -43,9 +43,16 @@ public class FileDownload extends HttpServlet {
         }
 
         String contentType = Files.probeContentType(file.toPath());
+        String name = file.getName().toLowerCase(java.util.Locale.ROOT);
+        if (name.endsWith(".m4a") || name.endsWith(".mp4")) contentType = "audio/mp4";
+        else if (name.endsWith(".mp3")) contentType = "audio/mpeg";
+        else if (name.endsWith(".wav")) contentType = "audio/wav";
+        else if (name.endsWith(".ogg")) contentType = "audio/ogg";
+        else if (name.endsWith(".webm")) contentType = "audio/webm";
+        else if (name.endsWith(".3gp")) contentType = "audio/3gpp";
         resp.setContentType(contentType != null ? contentType : "application/octet-stream");
         resp.setHeader("X-Content-Type-Options", "nosniff");
-        resp.setHeader("Content-Disposition", "filename=\"" + file.getName() + "\"");
+        resp.setHeader("Content-Disposition", "inline; filename=\"" + file.getName() + "\"");
         resp.setContentLengthLong(file.length());
         try (FileInputStream in = new FileInputStream(file); OutputStream out = resp.getOutputStream()) {
             byte[] buffer = new byte[4096];

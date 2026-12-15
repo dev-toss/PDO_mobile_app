@@ -770,7 +770,7 @@
                             </select>
                         </div>
                         <div class="field">
-                            <label>Caller Number</label>
+                            <label id="personNumberLabel">Caller Number</label>
                             <input type="text" id="mCallerNumber" readonly />
                         </div>
                         <div class="field">
@@ -791,6 +791,14 @@
                                 <label class="file-select-btn" for="mBeforeImage">SELECT IMAGE</label>
                                 <input type="file" id="mBeforeImage" class="hidden-file-input" accept="image/*" />
                                 <span id="beforeFileLabel">No file selected</span>
+                            </div>
+                            <div class="evidence-actions" style="display:flex;align-items:center;gap:6px;margin-top:8px;">
+                                <button type="button" class="btn btn-outline" id="btnSaveBeforeModal" title="Save before photo" aria-label="Save before photo" style="display:none;margin:0;padding:5px 9px;line-height:1;">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4Zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM6 5h8v4H6V5Z"/></svg>
+                                </button>
+                                <a id="savedBeforePreview" class="btn btn-outline" href="#" title="View saved before photo" aria-label="View saved before photo" style="display:none;margin:0;text-decoration:none;padding:5px 9px;line-height:1;">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5c-5.5 0-9.5 4.3-10.8 7 1.3 2.7 5.3 7 10.8 7s9.5-4.3 10.8-7C21.5 9.3 17.5 5 12 5Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-2.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/></svg>
+                                </a>
                             </div>
                         </div>
                         <div class="attach-block" style="flex:1;">
@@ -852,6 +860,21 @@
 
                 var beforeImageFile = null;
                 var afterImageFile = null;
+                var mobileEvidence = false;
+                var savedBeforePath = "";
+
+                function showSavedBefore(path) {
+                    var $link = $("#savedBeforePreview");
+                    if (path) {
+                        $link.attr("href", "FileDownload?link=" + encodeURIComponent(path)).show();
+                    } else {
+                        $link.hide().removeAttr("href");
+                    }
+                }
+                $("#savedBeforePreview").on("click", function (event) {
+                    event.preventDefault();
+                    window.open(this.href, "_blank");
+                });
 
                 var sortColumn = null;
                 var sortDirection = "asc";
@@ -1045,7 +1068,16 @@
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
-                        var $th = $("<th></th>").text(c);
+                        var label = c;
+                        if (c === "Caller Number" || c === "Caller Name") {
+                            var citizen = allRows.length > 0 && allRows.every(function (item) {
+                                return String(item["Created By"] || "").toLowerCase() === "citizen";
+                            });
+                            label = citizen
+                                ? c.replace("Caller", "Citizen")
+                                : c;
+                        }
+                        var $th = $("<th></th>").text(label);
                         if (sortColumn === c) {
                             $th.append($("<span></span>").addClass("sort-arrow").text(sortDirection === "asc" ? "▲" : "▼"));
                         }
@@ -1220,6 +1252,7 @@
                     $("#mAfterImage").prop("disabled", !editable);
                     $('label[for="mBeforeImage"], label[for="mAfterImage"]').toggleClass("disabled-look", !editable);
                     $("#btnUpdateModal").prop("disabled", !editable);
+                    $("#btnSaveBeforeModal").prop("disabled", !editable || !beforeImageFile);
                 }
 
                 function loadTicketDetails(row) {
@@ -1265,6 +1298,18 @@
                                 $("#pendingAcceptBadge").toggle(!alreadyAccepted);
                                 $("#lockedBadge").toggle(alreadyUpdated);
                                 setModalEditable(alreadyAccepted && !alreadyUpdated);
+                                $.post(UPDATE_URL, {action: "state", ticketId: ticketId})
+                                    .done(function (state) {
+                                        if (!state || !state.success) return;
+                                        mobileEvidence = !!state.mobile;
+                                        savedBeforePath = state.beforePath || "";
+                                        $("#btnSaveBeforeModal").toggle(mobileEvidence);
+                                        if (mobileEvidence && savedBeforePath) {
+                                            $("#beforeFileLabel").text("Before photo saved");
+                                        }
+                                        showSavedBefore(mobileEvidence ? savedBeforePath : "");
+                                        refreshUpdateButtonState();
+                                    });
                             })
                             .fail(function () {
                                 setModalEditable(false);
@@ -1287,11 +1332,17 @@
                     }
 
                     $("#mRemarks").val("");
+                    var isCitizen = String((row && row["Created By"]) || "").toLowerCase() === "citizen";
+                    $("#personNumberLabel").text(isCitizen ? "Citizen Number" : "Caller Number");
                     $("#mCallerNumber").val((row && row.pdo_caller_number) || row.mobile || "");
                     $("#mCategory").val((row && row.issue_category) || "");
 
                     beforeImageFile = null;
                     afterImageFile = null;
+                    mobileEvidence = false;
+                    savedBeforePath = "";
+                    showSavedBefore("");
+                    $("#btnSaveBeforeModal").hide();
                     $("#beforeFileLabel").text("No file selected");
                     $("#afterFileLabel").text("No file selected");
                     $("#mBeforeImage").val("");
@@ -1411,7 +1462,7 @@
                     var status = $("#mStatus").val();
                     var baseEditable = !$("#mStatus").prop("disabled");
                     var statusOk = (status === "Resolved" || status === "Resolved_Reworked");
-                    var imagesOk = !!beforeImageFile && !!afterImageFile;
+                    var imagesOk = (mobileEvidence ? !!savedBeforePath : !!beforeImageFile) && !!afterImageFile;
                     $("#btnUpdateModal").prop("disabled", !(baseEditable && statusOk && imagesOk));
                 }
 
@@ -1427,7 +1478,37 @@
                     }
                     beforeImageFile = (files && files[0]) || null;
                     $("#beforeFileLabel").text(beforeImageFile ? beforeImageFile.name : "No file selected");
+                    $("#btnSaveBeforeModal").prop("disabled", !beforeImageFile);
                     refreshUpdateButtonState();
+                });
+
+                $("#btnSaveBeforeModal").on("click", function () {
+                    if (!beforeImageFile || !currentTicketId) return;
+                    var $button = $(this).prop("disabled", true);
+                    var formData = new FormData();
+                    formData.append("action", "saveBefore");
+                    formData.append("ticketId", currentTicketId);
+                    formData.append("username", USERNAME);
+                    formData.append("beforeImage", beforeImageFile);
+                    $.ajax({
+                        url: UPDATE_URL, type: "POST", data: formData,
+                        processData: false, contentType: false
+                    }).done(function (response) {
+                        if (!response || !response.success) {
+                            alert((response && response.result) || "Could not save before photo");
+                            return;
+                        }
+                        savedBeforePath = response.beforePath;
+                        showSavedBefore(savedBeforePath);
+                        beforeImageFile = null;
+                        $("#mBeforeImage").val("");
+                        $("#beforeFileLabel").text("Before photo saved");
+                        refreshUpdateButtonState();
+                    }).fail(function () {
+                        alert("Could not save before photo");
+                    }).always(function () {
+                        $button.prop("disabled", !beforeImageFile);
+                    });
                 });
 
                 $("#mAfterImage").on("change", function (e) {
@@ -1500,7 +1581,7 @@
                         return;
                     }
 
-                    if (!beforeImageFile) {
+                    if (!(mobileEvidence ? savedBeforePath : beforeImageFile)) {
                         alert("please select the before image!");
                         return;
                     }
@@ -1526,7 +1607,7 @@
                     formData.append("grampanchayat", (currentRow && currentRow["Gram Panchayat"]) || "");
                     formData.append("category", (currentRow && currentRow.issue_category) || "");
 
-                    if (beforeImageFile)
+                    if (beforeImageFile && !mobileEvidence)
                         formData.append("beforeImage", beforeImageFile);
                     if (afterImageFile)
                         formData.append("afterImage", afterImageFile);
@@ -1558,5 +1639,6 @@
             });
         </script>
 
+        <script src="officer-dashboard-controls.js"></script>
     </body>
 </html>

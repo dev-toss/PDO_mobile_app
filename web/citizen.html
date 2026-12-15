@@ -6,6 +6,7 @@
         <title>Citizen Complaint | Karnataka PDO CRM</title>
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
+        <script src="citizen-i18n.js"></script>
         <style>
             :root {
                 --primary: #431447;
@@ -80,82 +81,82 @@
         </style>
     </head>
     <body>
-        <header>Karnataka PDO CRM · Citizen Services</header>
+        <header data-i18n="Gramaphone Chitradurga · Citizen Services">Gramaphone Chitradurga · Citizen Services</header>
         <main>
             <section class="card">
-                <h1>Citizen account</h1>
-                <p>Use your mobile number and password to sign in or create an account. Phone ownership is not verified because SMS OTP is not enabled. Password recovery requires support.</p>
+                <h1 data-i18n="Citizen account">Citizen account</h1>
+                <p data-i18n="Use your mobile number and password to sign in or create an account. Phone ownership is not verified because SMS OTP is not enabled. Password recovery requires support.">Use your mobile number and password to sign in or create an account. Phone ownership is not verified because SMS OTP is not enabled. Password recovery requires support.</p>
                 <form id="accountForm">
                     <div class="grid">
                         <div id="signupNameField" class="field wide" style="display:none">
-                            <label for="authName">Your name</label>
+                            <label for="authName" data-i18n="Your name">Your name</label>
                             <input id="authName" maxlength="200" autocomplete="name" />
                         </div>
                         <div class="field wide">
-                            <label for="authPhone">Mobile number</label>
+                            <label for="authPhone" data-i18n="Mobile number">Mobile number</label>
                             <input id="authPhone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required autocomplete="tel" />
                         </div>
                         <div class="field wide">
-                            <label for="authPassword">Password</label>
+                            <label for="authPassword" data-i18n="Password">Password</label>
                             <input id="authPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password" />
-                            <p class="hint">Use at least 8 characters.</p>
+                            <p class="hint" data-i18n="Use at least 8 characters.">Use at least 8 characters.</p>
                         </div>
                         <div class="field wide">
-                            <button id="authSubmit" type="submit">Sign in</button>
-                            <button id="authModeToggle" class="inline-button" type="button">Create account</button>
+                            <button id="authSubmit" type="submit" data-i18n="Sign in">Sign in</button>
+                            <button id="authModeToggle" class="inline-button" type="button" data-i18n="Create account">Create account</button>
                         </div>
                     </div>
                     <div id="accountNotice" class="notice" role="status" aria-live="polite"></div>
                 </form>
                 <div id="signedIn" style="display:none">
                     <p id="accountSummary"></p>
-                    <button id="logoutButton" type="button">Sign out</button>
+                    <button id="logoutButton" type="button" data-i18n="Sign out">Sign out</button>
                 </div>
             </section>
 
             <section id="complaintCard" class="card" style="display:none">
-                <h1>Register a complaint</h1>
-                <p>Your complaint goes first to the Nodal Officer for your Taluka and Gram Panchayat. The Nodal Officer assigns it to a PDO. You can track it in My complaints.</p>
+                <h1 data-i18n="Register a complaint">Register a complaint</h1>
+                <p data-i18n="Your complaint goes first to the Nodal Officer for your Taluka and Gram Panchayat. The Nodal Officer assigns it to a PDO. You can track it in My complaints.">Your complaint goes first to the Nodal Officer for your Taluka and Gram Panchayat. The Nodal Officer assigns it to a PDO. You can track it in My complaints.</p>
                 <form id="complaintForm">
                     <div class="grid">
                         <div class="field">
-                            <label for="name">Your name</label>
+                            <label for="name" data-i18n="Your name">Your name</label>
                             <input id="name" name="name" maxlength="200" required autocomplete="name" readonly />
                         </div>
                         <div class="field">
-                            <label for="phone">Mobile number</label>
+                            <label for="phone" data-i18n="Mobile number">Mobile number</label>
                             <input id="phone" name="phone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required autocomplete="tel" readonly />
                         </div>
                         <div class="field">
-                            <label for="taluka">Taluka</label>
-                            <select id="taluka" name="taluka" required><option value="">Loading...</option></select>
+                            <label for="taluka" data-i18n="Taluka">Taluka</label>
+                            <select id="taluka" name="taluka" required><option value="" data-i18n="Loading...">Loading...</option></select>
                         </div>
                         <div class="field">
-                            <label for="gramPanchayat">Gram Panchayat</label>
-                            <select id="gramPanchayat" name="gramPanchayat" required disabled><option value="">Select Taluka first</option></select>
+                            <label for="gramPanchayat" data-i18n="Gram Panchayat">Gram Panchayat</label>
+                            <select id="gramPanchayat" name="gramPanchayat" required disabled><option value="" data-i18n="Select Taluka first">Select Taluka first</option></select>
                         </div>
                         <div class="field wide">
-                            <label for="category">Complaint category</label>
-                            <select id="category" name="category" required><option value="">Loading...</option></select>
+                            <label for="category" data-i18n="Complaint category">Complaint category</label>
+                            <select id="category" name="category" required><option value="" data-i18n="Loading...">Loading...</option></select>
                         </div>
                         <div class="field wide">
-                            <label for="description">Describe the complaint</label>
+                            <label for="description" data-i18n="Describe the complaint">Describe the complaint</label>
                             <textarea id="description" name="description" maxlength="2000" required></textarea>
                         </div>
                         <div class="field wide">
-                            <label for="attachments">Photos or voice note (optional)</label>
+                            <label for="attachments" data-i18n="Photos or voice note (optional)">Photos or voice note (optional)</label>
                             <input id="attachments" name="attachments" type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/3gpp" multiple />
-                            <p class="hint">Up to four photos/audio files, maximum 10 MB per file and 20 MB total. Do not attach sensitive documents.</p>
+                            <p class="hint" data-i18n="Up to four photos/audio files, maximum 10 MB per file and 20 MB total. Do not attach sensitive documents.">Up to four photos/audio files, maximum 10 MB per file and 20 MB total. Do not attach sensitive documents.</p>
                         </div>
                         <input id="csrfToken" name="csrfToken" type="hidden" />
-                        <div class="field wide"><button id="submitButton" type="submit">Submit complaint</button></div>
+                        <div class="field wide"><button id="submitButton" type="submit" data-i18n="Submit complaint">Submit complaint</button></div>
                     </div>
                     <div id="submitNotice" class="notice" role="status" aria-live="polite"></div>
                 </form>
             </section>
 
             <section id="historyCard" class="card" style="display:none">
-                <h2>My complaints</h2>
+                <h2 data-i18n="My complaints">My complaints</h2>
                 <div id="historyNotice" class="notice" role="status" aria-live="polite"></div>
                 <div id="historyList"></div>
             </section>
@@ -166,26 +167,26 @@
                 var authMode = "login";
                 var citizenAccount = null;
                 var statusLabels = {
-                    PDO_ASSIGN_PENDING: "Received — awaiting PDO assignment",
-                    PDO_ACCEPTANCE_PENDING: "Assigned — awaiting PDO acceptance",
-                    PDO_RESOLUTION_PENDING: "Assigned to PDO — work in progress",
-                    NODAL_OFFICER_VERIFICATION_PENDING: "Work submitted — awaiting verification",
-                    EO_REVIEW_PENDING: "Under Executive Officer review",
-                    PDO_REWORK_PENDING: "Rework in progress",
-                    CEO_REVIEW_PENDING: "Under CEO review",
-                    CEO_ACTION_TAKEN: "Closed by CEO",
-                    APPROVED_AND_CLOSED: "Approved and closed"
+                    PDO_ASSIGN_PENDING: t("Received — awaiting PDO assignment"),
+                    PDO_ACCEPTANCE_PENDING: t("Assigned — awaiting PDO acceptance"),
+                    PDO_RESOLUTION_PENDING: t("Assigned to PDO — work in progress"),
+                    NODAL_OFFICER_VERIFICATION_PENDING: t("Work submitted — awaiting verification"),
+                    EO_REVIEW_PENDING: t("Under Executive Officer review"),
+                    PDO_REWORK_PENDING: t("Rework in progress"),
+                    CEO_REVIEW_PENDING: t("Under CEO review"),
+                    CEO_ACTION_TAKEN: t("Closed by CEO"),
+                    APPROVED_AND_CLOSED: t("Approved and closed")
                 };
 
                 function showNotice($notice, kind, message) {
-                    $notice.removeClass("error success").addClass(kind).text(message).show();
+                    $notice.removeClass("error success").addClass(kind).text(t(message)).show();
                 }
 
                 function complaintStatus(item) {
                     return statusLabels[item.pdo_current_status]
                         || item.pdo_complaint_status
                         || item.pdo_current_status
-                        || "Received";
+                        || t("Received");
                 }
 
                 function setAuthMode(mode) {
@@ -194,8 +195,8 @@
                     $("#signupNameField").toggle(signingUp);
                     $("#authName").prop("required", signingUp);
                     $("#authPassword").attr("autocomplete", signingUp ? "new-password" : "current-password");
-                    $("#authSubmit").text(signingUp ? "Create account" : "Sign in");
-                    $("#authModeToggle").text(signingUp ? "I already have an account" : "Create account");
+                    $("#authSubmit").text(signingUp ? t("Create account") : t("Sign in"));
+                    $("#authModeToggle").text(signingUp ? t("I already have an account") : t("Create account"));
                     $("#accountNotice").removeClass("error success").hide();
                 }
 
@@ -206,7 +207,7 @@
                         citizenAccount = state.account;
                         $("#accountForm").hide();
                         $("#signedIn").show();
-                        $("#accountSummary").text("Signed in as " + state.account.name + " (" + state.account.phone + ")");
+                        $("#accountSummary").text(t("Signed in as ") + state.account.name + " (" + state.account.phone + ")");
                         $("#complaintCard, #historyCard").show();
                         $("#name").val(state.account.name);
                         $("#phone").val(state.account.phone);
@@ -225,28 +226,28 @@
                     $.getJSON("citizen", {action: "history"}).done(function (response) {
                         if (!response || !response.success) {
                             showNotice($("#historyNotice"), "error",
-                                response && response.result ? response.result : "Could not load your complaints.");
+                                response && response.result ? response.result : t("Could not load your complaints."));
                             return;
                         }
                         $("#historyNotice").removeClass("error success").hide();
                         if (!response.result.length) {
-                            $("#historyList").text("You have not submitted any complaints yet.");
+                            $("#historyList").text(t("You have not submitted any complaints yet."));
                             return;
                         }
                         response.result.forEach(function (item) {
                             var $item = $("<div class='history-item'></div>");
-                            $item.append($("<strong></strong>").text("Ticket " + item.pdo_ticket_id));
-                            $item.append($("<div></div>").text("Status: " + complaintStatus(item)));
-                            $item.append($("<div></div>").text("Category: " + (item.issue_category || "")));
-                            $item.append($("<div></div>").text("Location: " + item.pdo_taluka + " / " + item.pdo_gram_panchayat));
-                            $item.append($("<div></div>").text("Submitted: " + (item.pdo_creation_date || "")));
+                            $item.append($("<strong></strong>").text(t("Ticket ") + item.pdo_ticket_id));
+                            $item.append($("<div></div>").text(t("Status: ") + complaintStatus(item)));
+                            $item.append($("<div></div>").text(t("Category: ") + (item.issue_category || "")));
+                            $item.append($("<div></div>").text(t("Location: ") + item.pdo_taluka + " / " + item.pdo_gram_panchayat));
+                            $item.append($("<div></div>").text(t("Submitted: ") + (item.pdo_creation_date || "")));
                             if (item.pdo_complaint_remarks) {
                                 $item.append($("<p></p>").text(item.pdo_complaint_remarks));
                             }
                             $("#historyList").append($item);
                         });
                     }).fail(function () {
-                        showNotice($("#historyNotice"), "error", "Could not load your complaints. Please try again.");
+                        showNotice($("#historyNotice"), "error", t("Could not load your complaints. Please try again."));
                     });
                 }
 
@@ -262,21 +263,21 @@
                     });
                 }
 
-                loadOptions("talukas", {}, $("#taluka"), "Select Taluka")
-                    .fail(function () { $("#taluka").html("<option value=''>Unable to load Talukas</option>"); });
-                loadOptions("categories", {}, $("#category"), "Select category")
-                    .fail(function () { $("#category").html("<option value=''>Unable to load categories</option>"); });
+                loadOptions("talukas", {}, $("#taluka"), t("Select Taluka"))
+                    .fail(function () { $("#taluka").html("<option value=''>" + t("Unable to load Talukas") + "</option>"); });
+                loadOptions("categories", {}, $("#category"), t("Select category"))
+                    .fail(function () { $("#category").html("<option value=''>" + t("Unable to load categories") + "</option>"); });
 
                 setAuthMode("login");
                 $.getJSON("citizen", {action: "session"}).done(function (response) {
                     if (!response || !response.success) {
                         showNotice($("#accountNotice"), "error",
-                            response && response.result ? response.result : "Could not start a citizen session.");
+                            response && response.result ? response.result : t("Could not start a citizen session."));
                         return;
                     }
                     updateAuthenticatedState(response.result);
                 }).fail(function () {
-                    showNotice($("#accountNotice"), "error", "Could not connect to the citizen service. Please refresh the page.");
+                    showNotice($("#accountNotice"), "error", t("Could not connect to the citizen service. Please refresh the page."));
                 });
 
                 $("#authModeToggle").on("click", function () {
@@ -300,7 +301,7 @@
                     }).done(function (response) {
                         if (!response || !response.success) {
                             showNotice($("#accountNotice"), "error",
-                                response && response.result ? response.result : "Could not sign in.");
+                                response && response.result ? response.result : t("Could not sign in."));
                             return;
                         }
                         $("#accountForm")[0].reset();
@@ -309,7 +310,7 @@
                     }).fail(function (xhr) {
                         var response = xhr.responseJSON;
                         showNotice($("#accountNotice"), "error",
-                            response && response.result ? response.result : "Could not sign in. Please try again.");
+                            response && response.result ? response.result : t("Could not sign in. Please try again."));
                     }).always(function () {
                         $button.prop("disabled", false);
                     });
@@ -325,12 +326,13 @@
                         if (response && response.success) {
                             updateAuthenticatedState(response.result);
                             setAuthMode("login");
+                            window.scrollTo({top: 0, behavior: "smooth"});
                         } else {
                             showNotice($("#accountNotice"), "error",
-                                response && response.result ? response.result : "Could not sign out.");
+                                response && response.result ? response.result : t("Could not sign out."));
                         }
                     }).fail(function () {
-                        showNotice($("#accountNotice"), "error", "Could not sign out. Please refresh the page.");
+                        showNotice($("#accountNotice"), "error", t("Could not sign out. Please refresh the page."));
                     });
                 });
 
@@ -338,12 +340,12 @@
                     var taluka = $(this).val();
                     $("#gramPanchayat").prop("disabled", true);
                     if (!taluka) {
-                        $("#gramPanchayat").html("<option value=''>Select Taluka first</option>");
+                        $("#gramPanchayat").html("<option value=''>" + t("Select Taluka first") + "</option>");
                         return;
                     }
-                    loadOptions("villages", {taluka: taluka}, $("#gramPanchayat"), "Select Gram Panchayat")
+                    loadOptions("villages", {taluka: taluka}, $("#gramPanchayat"), t("Select Gram Panchayat"))
                         .then(function () { $("#gramPanchayat").prop("disabled", false); })
-                        .fail(function () { $("#gramPanchayat").html("<option value=''>Unable to load Gram Panchayats</option>"); });
+                        .fail(function () { $("#gramPanchayat").html("<option value=''>" + t("Unable to load Gram Panchayats") + "</option>"); });
                 });
 
                 $("#complaintForm").on("submit", function (event) {
@@ -361,14 +363,14 @@
                         contentType: false
                     }).done(function (response) {
                         if (!response || !response.success) {
-                            $notice.addClass("error").text(response && response.result ? response.result : "Could not register complaint.").show();
+                            $notice.addClass("error").text(response && response.result ? response.result : t("Could not register complaint.")).show();
                             return;
                         }
                         var result = response.result;
                         var html = $("<div></div>");
-                        html.append($("<strong></strong>").text("Complaint registered successfully."));
-                        html.append($("<span class='credential'></span>").text("Ticket: " + result.ticketId));
-                        html.append($("<div></div>").text("Find this complaint in My complaints while signed in."));
+                        html.append($("<strong></strong>").text(t("Complaint registered successfully.")));
+                        html.append($("<span class='credential'></span>").text(t("Ticket: ") + result.ticketId));
+                        html.append($("<div></div>").text(t("Find this complaint in My complaints while signed in.")));
                         if (result.attachmentWarning) {
                             html.append($("<div></div>").text(result.attachmentWarning));
                         }
@@ -376,11 +378,11 @@
                         $("#complaintForm")[0].reset();
                         $("#name").val(citizenAccount.name);
                         $("#phone").val(citizenAccount.phone);
-                        $("#gramPanchayat").prop("disabled", true).html("<option value=''>Select Taluka first</option>");
+                        $("#gramPanchayat").prop("disabled", true).html("<option value=''>" + t("Select Taluka first") + "</option>");
                         loadHistory();
                     }).fail(function (xhr) {
                         var response = xhr.responseJSON;
-                        $notice.addClass("error").text(response && response.result ? response.result : "Could not register complaint. Please try again.").show();
+                        $notice.addClass("error").text(response && response.result ? response.result : t("Could not register complaint. Please try again.")).show();
                     }).always(function () {
                         $button.prop("disabled", false);
                     });

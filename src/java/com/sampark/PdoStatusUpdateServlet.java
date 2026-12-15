@@ -126,7 +126,8 @@ public class PdoStatusUpdateServlet extends HttpServlet {
 
             String status = param(req, "status");
             String remarks = param(req, "remarks");
-            String username = param(req, "username");
+            String username = OfficerAuthServlet.identityOrRequestValue(
+                    req, param(req, "username"));
             String officerName = param(req, "officerId");       // selected "PDO EXCE" name
             String officerNumber = param(req, "officerNumber"); // that officer's mobile
             String callerNumber = param(req, "callerNumber");

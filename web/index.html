@@ -1038,7 +1038,16 @@
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
-                        var $th = $("<th></th>").text(c);
+                        var label = c;
+                        if (c === "Caller Number" || c === "Caller Name") {
+                            var citizen = allRows.length > 0 && allRows.every(function (item) {
+                                return String(item["Created By"] || "").toLowerCase() === "citizen";
+                            });
+                            label = citizen
+                                ? c.replace("Caller", "Citizen")
+                                : c;
+                        }
+                        var $th = $("<th></th>").text(label);
                         if (sortColumn === c) {
                             $th.append($("<span></span>").addClass("sort-arrow").text(sortDirection === "asc" ? "▲" : "▼"));
                         }
@@ -1239,11 +1248,15 @@
                 function renderAttachmentLinks(freshRow) {
                     var $wrap = $("#attachmentLinks").empty();
                     var items = [];
+                    var photoIndex = 0;
 
                     if (freshRow.pdo_file_paths) {
                         String(freshRow.pdo_file_paths).split(",").forEach(function (p) {
-                            if (p.trim())
-                                items.push({label: "Attachment", path: p.trim(), icon: "\uD83D\uDCCE"});
+                            if (p.trim()) {
+                                var path = p.trim();
+                                var audio = /\.(m4a|mp4|mp3|wav|ogg|webm|3gp|aac)$/i.test(path);
+                                items.push({label: audio ? "Voice note" : "Photo" + (++photoIndex > 1 ? " " + photoIndex : ""), path: path, icon: audio ? "\uD83C\uDFA4" : "\uD83D\uDCF7"});
+                            }
                         });
                     }
                     if (freshRow.pdo_before_image_path)
@@ -1259,7 +1272,7 @@
                     items.forEach(function (item, idx) {
                         var $chip = $("<button></button>")
                                 .addClass("attachment-chip")
-                                .html('<span class="chip-icon">' + item.icon + '</span>' + item.label + (items.length > 1 ? " " + (idx + 1) : ""))
+                                .html('<span class="chip-icon">' + item.icon + '</span>' + item.label + (item.label === "Voice note" ? "" : (items.length > 1 ? " " + (idx + 1) : "")))
                                 .on("click", function () {
                                     window.open("FileDownload?link=" + encodeURIComponent(item.path), "_blank");
                                 });
@@ -1612,5 +1625,6 @@
             });
         </script>
 
+        <script src="officer-dashboard-controls.js"></script>
     </body>
 </html>
