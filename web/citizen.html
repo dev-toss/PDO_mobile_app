@@ -5,8 +5,10 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Citizen Complaint | Karnataka PDO CRM</title>
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <script src="photo-compression.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
         <script src="citizen-i18n.js"></script>
+        <script src="citizen-i18n-options.js"></script>
         <style>
             :root {
                 --primary: #431447;
@@ -51,6 +53,7 @@
             .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
             .wide { grid-column: 1 / -1; }
             label { font-size: .85rem; font-weight: 650; }
+            label.required::after { content: " *"; color: var(--danger); }
             input, select, textarea {
                 width: 100%; min-width: 0; padding: 11px 12px;
                 border: 1px solid var(--border); border-radius: 7px;
@@ -89,15 +92,15 @@
                 <form id="accountForm">
                     <div class="grid">
                         <div id="signupNameField" class="field wide" style="display:none">
-                            <label for="authName" data-i18n="Your name">Your name</label>
+                            <label for="authName" class="required" data-i18n="Your name">Your name</label>
                             <input id="authName" maxlength="200" autocomplete="name" />
                         </div>
                         <div class="field wide">
-                            <label for="authPhone" data-i18n="Mobile number">Mobile number</label>
+                            <label for="authPhone" class="required" data-i18n="Mobile number">Mobile number</label>
                             <input id="authPhone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required autocomplete="tel" />
                         </div>
                         <div class="field wide">
-                            <label for="authPassword" data-i18n="Password">Password</label>
+                            <label for="authPassword" class="required" data-i18n="Password">Password</label>
                             <input id="authPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password" />
                             <p class="hint" data-i18n="Use at least 8 characters.">Use at least 8 characters.</p>
                         </div>
@@ -116,32 +119,33 @@
 
             <section id="complaintCard" class="card" style="display:none">
                 <h1 data-i18n="Register a complaint">Register a complaint</h1>
-                <p data-i18n="Your complaint goes first to the Nodal Officer for your Taluka and Gram Panchayat. The Nodal Officer assigns it to a PDO. You can track it in My complaints.">Your complaint goes first to the Nodal Officer for your Taluka and Gram Panchayat. The Nodal Officer assigns it to a PDO. You can track it in My complaints.</p>
+                <p data-i18n="Your complaint is sent directly to the mapped PDO for your Taluka and Gram Panchayat. The EO and CEO receive it for oversight. You can track it in My complaints.">Your complaint is sent directly to the mapped PDO for your Taluka and Gram Panchayat. The EO and CEO receive it for oversight. You can track it in My complaints.</p>
                 <form id="complaintForm">
                     <div class="grid">
                         <div class="field">
-                            <label for="name" data-i18n="Your name">Your name</label>
+                            <label for="name" class="required" data-i18n="Your name">Your name</label>
                             <input id="name" name="name" maxlength="200" required autocomplete="name" readonly />
                         </div>
                         <div class="field">
-                            <label for="phone" data-i18n="Mobile number">Mobile number</label>
+                            <label for="phone" class="required" data-i18n="Mobile number">Mobile number</label>
                             <input id="phone" name="phone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required autocomplete="tel" readonly />
                         </div>
                         <div class="field">
-                            <label for="taluka" data-i18n="Taluka">Taluka</label>
+                            <label for="taluka" class="required" data-i18n="Taluka">Taluka</label>
                             <select id="taluka" name="taluka" required><option value="" data-i18n="Loading...">Loading...</option></select>
                         </div>
                         <div class="field">
-                            <label for="gramPanchayat" data-i18n="Gram Panchayat">Gram Panchayat</label>
+                            <label for="gramPanchayat" class="required" data-i18n="Gram Panchayat">Gram Panchayat</label>
                             <select id="gramPanchayat" name="gramPanchayat" required disabled><option value="" data-i18n="Select Taluka first">Select Taluka first</option></select>
                         </div>
                         <div class="field wide">
-                            <label for="category" data-i18n="Complaint category">Complaint category</label>
+                            <label for="category" class="required" data-i18n="Complaint category">Complaint category</label>
                             <select id="category" name="category" required><option value="" data-i18n="Loading...">Loading...</option></select>
                         </div>
                         <div class="field wide">
-                            <label for="description" data-i18n="Describe the complaint">Describe the complaint</label>
-                            <textarea id="description" name="description" maxlength="2000" required></textarea>
+                            <label for="description" class="required" data-i18n="Describe the complaint">Describe the complaint</label>
+                            <textarea id="description" name="description" maxlength="5000" required></textarea>
+                            <p class="hint" data-i18n="Maximum 300 words.">Maximum 300 words.</p>
                         </div>
                         <div class="field wide">
                             <label for="attachments" data-i18n="Photos or voice note (optional)">Photos or voice note (optional)</label>
@@ -166,6 +170,7 @@
                 var csrfToken = "";
                 var authMode = "login";
                 var citizenAccount = null;
+                var attachmentCompression = Promise.resolve();
                 var statusLabels = {
                     PDO_ASSIGN_PENDING: t("Received — awaiting PDO assignment"),
                     PDO_ACCEPTANCE_PENDING: t("Assigned — awaiting PDO acceptance"),
@@ -193,7 +198,7 @@
                     authMode = mode;
                     var signingUp = mode === "signup";
                     $("#signupNameField").toggle(signingUp);
-                    $("#authName").prop("required", signingUp);
+                    $("#authName").prop("required", signingUp).closest(".field").find("label").toggleClass("required", signingUp);
                     $("#authPassword").attr("autocomplete", signingUp ? "new-password" : "current-password");
                     $("#authSubmit").text(signingUp ? t("Create account") : t("Sign in"));
                     $("#authModeToggle").text(signingUp ? t("I already have an account") : t("Create account"));
@@ -239,7 +244,7 @@
                             $item.append($("<strong></strong>").text(t("Ticket ") + item.pdo_ticket_id));
                             $item.append($("<div></div>").text(t("Status: ") + complaintStatus(item)));
                             $item.append($("<div></div>").text(t("Category: ") + (item.issue_category || "")));
-                            $item.append($("<div></div>").text(t("Location: ") + item.pdo_taluka + " / " + item.pdo_gram_panchayat));
+                            $item.append($("<div></div>").text(t("Location: ") + citizenOptionLabel(item.pdo_taluka) + " / " + citizenOptionLabel(item.pdo_gram_panchayat)));
                             $item.append($("<div></div>").text(t("Submitted: ") + (item.pdo_creation_date || "")));
                             if (item.pdo_complaint_remarks) {
                                 $item.append($("<p></p>").text(item.pdo_complaint_remarks));
@@ -257,9 +262,34 @@
                         if (!response || !response.success) {
                             throw new Error(response && response.result ? response.result : "Could not load options");
                         }
-                        response.result.forEach(function (value) {
-                            $select.append($("<option></option>").val(value).text(value));
-                        });
+                        if (action === "categories") {
+                            // Keep the citizen-facing order and wording stable while
+                            // submitting the legacy values expected by the database.
+                            var categoryOrder = [
+                                {value: "Rural Drinking Water", label: "Rural Drinking Water"},
+                                {value: "VB GRAM G", label: "V-B Gram (NAREGA)"},
+                                {value: "E - Swattu", label: "E - Swattu"},
+                                {value: "Rural Sanitation", label: "Rural Sanitation"},
+                                {value: "Other Complaints", label: "Others"}
+                            ];
+                            var available = {};
+                            response.result.forEach(function (value) {
+                                var key = String(value || "").trim().toLowerCase();
+                                available[key] = value;
+                            });
+                            categoryOrder.forEach(function (category) {
+                                var key = category.value.trim().toLowerCase();
+                                if (available[key]) {
+                                    // Submit the exact database value, but keep the
+                                    // citizen-facing wording and order consistent.
+                                    $select.append($("<option></option>").val(available[key]).text(t(category.label)));
+                                }
+                            });
+                        } else {
+                            response.result.forEach(function (value) {
+                                $select.append($("<option></option>").val(value).text(citizenOptionLabel(value)));
+                            });
+                        }
                     });
                 }
 
@@ -352,6 +382,14 @@
                     event.preventDefault();
                     var $button = $("#submitButton").prop("disabled", true);
                     var $notice = $("#submitNotice").removeClass("error success").hide();
+                    var description = $("#description").val() || "";
+                    var wordCount = description.trim() ? description.trim().split(/\s+/).length : 0;
+                    if (wordCount > 300) {
+                        showNotice($notice, "error", t("Complaint description must not exceed 300 words."));
+                        $button.prop("disabled", false);
+                        return;
+                    }
+                    attachmentCompression.then(function () {
                     var body = new FormData(this);
                     body.append("action", "submit");
                     body.set("csrfToken", csrfToken);
@@ -386,6 +424,16 @@
                     }).always(function () {
                         $button.prop("disabled", false);
                     });
+                    }.bind(this)).catch(function (error) {
+                        showNotice($notice, "error", error.message || "Photo compression failed.");
+                        $button.prop("disabled", false);
+                    });
+                });
+
+                $("#attachments").on("change", function () {
+                    var input = this;
+                    attachmentCompression = window.compressPhotoFiles(input.files)
+                        .then(function (files) { window.replaceInputFiles(input, files); });
                 });
             });
         </script>

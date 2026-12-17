@@ -4,12 +4,17 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaRecorder
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.webkit.CookieManager
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -23,10 +28,12 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val FILE_PICKER_CHANNEL = "pdo.crm/file_picker"
         private const val FILE_PICKER_REQUEST_CODE = 17492
+        private const val MAX_PHOTO_BYTES = 200 * 1024
     }
 
     private var pendingFilePickerResult: MethodChannel.Result? = null
     private var pendingVoiceResult: MethodChannel.Result? = null
+    private var pendingCompressImages = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -34,7 +41,7 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             FILE_PICKER_CHANNEL
         ).setMethodCallHandler { call, result ->
-            if (call.method == "officerLogin" || call.method == "officerSession" || call.method == "officerLogout") {
+            if (call.method == "officerLogin" || call.method == "officerSession" || call.method == "officerLogout" || call.method == "officerForgotPassword") {
                 val endpoint = call.argument<String>("endpoint")
                 if (endpoint.isNullOrBlank()) {
                     result.error("invalid_endpoint", "Officer authentication URL is missing.", null)
@@ -75,6 +82,7 @@ class MainActivity : FlutterActivity() {
                 .flatMap { it.split(",") }
                 .mapNotNull(::toMimeType)
                 .distinct()
+            pendingCompressImages = acceptTypes.any { it.startsWith("image/") }
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -133,6 +141,7 @@ class MainActivity : FlutterActivity() {
                     connection!!.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                     val body = JSONObject().apply {
                         if (method == "officerLogout") put("action", "logout")
+                        if (method == "officerForgotPassword") put("action", "forgot")
                         put("username", arguments?.get("username")?.toString() ?: "")
                         put("password", arguments?.get("password")?.toString() ?: "")
                         put("role", arguments?.get("role")?.toString() ?: "")
@@ -265,7 +274,7 @@ class MainActivity : FlutterActivity() {
             val result = pendingFilePickerResult
             pendingFilePickerResult = null
             if (result != null) {
-                val uris = if (resultCode == Activity.RESULT_OK && data != null) {
+                val selectedUris = if (resultCode == Activity.RESULT_OK && data != null) {
                     val clipData = data.clipData
                     if (clipData != null) {
                         (0 until clipData.itemCount).map { index ->
@@ -276,6 +285,13 @@ class MainActivity : FlutterActivity() {
                     }
                 } else {
                     emptyList()
+                }
+                val shouldCompress = pendingCompressImages
+                pendingCompressImages = false
+                val uris = if (shouldCompress) {
+                    selectedUris.mapNotNull { compressImageUri(it) }
+                } else {
+                    selectedUris
                 }
                 result.success(uris)
             }
@@ -289,5 +305,44 @@ class MainActivity : FlutterActivity() {
         if (type.contains("/")) return type.takeUnless { it == "*/*" }
         val extension = type.removePrefix(".")
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+    }
+
+    private fun compressImageUri(value: String): String? {
+        return runCatching {
+            val bitmap = contentResolver.openInputStream(Uri.parse(value)).use { input ->
+                BitmapFactory.decodeStream(input)
+            } ?: return null
+            val output = File(cacheDir, "compressed-photo-${System.currentTimeMillis()}-${value.hashCode()}.jpg")
+            compressBitmapToFile(bitmap, output)
+            FileProvider.getUriForFile(this, "$packageName.evidence", output).toString()
+        }.getOrNull()
+    }
+
+    private fun compressBitmapToFile(source: Bitmap, output: File) {
+        var working = source
+        var quality = 85
+        while (true) {
+            val bytes = ByteArrayOutputStream()
+            working.compress(Bitmap.CompressFormat.JPEG, quality, bytes)
+            if (bytes.size() <= MAX_PHOTO_BYTES || quality <= 25) {
+                FileOutputStream(output).use { it.write(bytes.toByteArray()) }
+                if (working !== source) working.recycle()
+                return
+            }
+            if (quality > 35) {
+                quality -= 10
+            } else {
+                val nextWidth = maxOf(320, (working.width * 0.8f).toInt())
+                val nextHeight = maxOf(320, (working.height * 0.8f).toInt())
+                if (nextWidth == working.width && nextHeight == working.height) {
+                    quality = 25
+                } else {
+                    val next = Bitmap.createScaledBitmap(working, nextWidth, nextHeight, true)
+                    if (working !== source) working.recycle()
+                    working = next
+                    quality = 80
+                }
+            }
+        }
     }
 }

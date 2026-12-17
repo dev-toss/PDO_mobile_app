@@ -6,6 +6,7 @@
         <title>KARNATAKA PDO CRM</title>
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <script src="photo-compression.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
         <style>
@@ -154,10 +155,25 @@
                 gap:4px;
                 min-width:150px;
             }
+            .date-range-fields{
+                display:flex;
+                align-items:flex-end;
+                gap:14px;
+            }
+            .date-range-fields .field{min-width:150px;}
+            .search-field{min-width:230px;}
+            @media (max-width:640px){
+                .date-range-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;}
+                .date-range-fields .field,.search-field{min-width:0;width:100%;}
+            }
             .field label{
                 font-size:.72rem;
                 font-weight:600;
                 color:var(--text-muted);
+            }
+            .field label.required::after{
+                content:" *";
+                color:var(--error);
             }
             .field input, .field select{
                 padding:9px 10px;
@@ -287,6 +303,77 @@
             }
             table.data-table tbody tr.row-breach td:first-child{
                 border-left:3px solid var(--breach);
+            }
+            .mobile-complaint-list{
+                display:none;
+            }
+            .mobile-complaint-card{
+                margin:10px 0;
+                border:1px solid #dbe3ee;
+                border-radius:12px;
+                background:#f8fafc;
+                overflow:hidden;
+                box-shadow:0 2px 8px rgba(15,23,42,.05);
+            }
+            .mobile-complaint-card[open]{
+                border-color:var(--secondary);
+            }
+            .mobile-complaint-card summary{
+                display:flex;
+                align-items:center;
+                gap:10px;
+                padding:14px;
+                cursor:pointer;
+                list-style:none;
+            }
+            .mobile-complaint-card summary::-webkit-details-marker{display:none;}
+            .mobile-card-heading{
+                display:flex;
+                flex:1;
+                min-width:0;
+                flex-direction:column;
+                gap:2px;
+            }
+            .mobile-card-ticket{
+                color:#0f4fa8;
+                font-weight:750;
+                overflow-wrap:anywhere;
+            }
+            .mobile-card-date{
+                color:var(--text-muted);
+                font-size:.78rem;
+            }
+            .mobile-card-details{
+                display:grid;
+                grid-template-columns:1fr;
+                gap:4px;
+                padding:0 10px 8px;
+                border-top:1px solid #dbe3ee;
+            }
+            .mobile-card-field{
+                padding-top:4px;
+            }
+            .mobile-card-label{
+                display:block;
+                color:var(--text-muted);
+                font-size:.72rem;
+                font-weight:700;
+                margin-bottom:1px;
+            }
+            .mobile-card-value{
+                overflow-wrap:anywhere;
+                white-space:normal;
+                line-height:1.2;
+                font-size:.9rem;
+            }
+            .mobile-card-menu{
+                flex:0 0 auto;
+            }
+            @media (max-width:640px){
+                .panel > .table-scroll{overflow:visible;padding:10px;}
+                #dataTable{display:none !important;}
+                .mobile-complaint-list{display:block;}
+                .pagination{justify-content:center;flex-wrap:wrap;}
             }
             .badge{
                 display:inline-flex;
@@ -680,21 +767,19 @@
             <div class="panel">
 
                 <div class="filters">
-                    <div class="field">
-                        <label>Start Date</label>
-                        <input type="date" id="fStartDate" />
+                    <div class="date-range-fields">
+                        <div class="field">
+                            <label>Start Date</label>
+                            <input type="date" id="fStartDate" />
+                        </div>
+                        <div class="field">
+                            <label>End Date</label>
+                            <input type="date" id="fEndDate" />
+                        </div>
                     </div>
-                    <div class="field">
-                        <label>End Date</label>
-                        <input type="date" id="fEndDate" />
-                    </div>
-                    <div class="field">
-                        <label>Mobile Number</label>
-                        <input type="text" id="fMobile" placeholder="Enter mobile number" />
-                    </div>
-                    <div class="field">
-                        <label>Ticket ID</label>
-                        <input type="text" id="fTicketId" placeholder="Enter ticket id" />
+                    <div class="field search-field">
+                        <label>Search</label>
+                        <input type="text" id="fSearch" placeholder="Mobile number or Ticket ID" />
                     </div>
                     
                     <div class="field">
@@ -717,6 +802,7 @@
                         <thead><tr id="tableHeadRow"></tr></thead>
                         <tbody id="tableBody"></tbody>
                     </table>
+                    <div class="mobile-complaint-list" id="mobileComplaintList"></div>
                     <div class="empty-state" id="emptyState" style="display:none;">No data to display</div>
                 </div>
 
@@ -763,30 +849,30 @@
 
                     <div class="modal-row">
                         <div class="field">
-                            <label>Status</label>
-                            <select id="mStatus">
+                    <label class="required">Status</label>
+                            <select id="mStatus" required>
                                 <option value="">Select</option>
                                 <option value="Resolved" id="mStatusResolvedOpt">Resolved</option>
                             </select>
                         </div>
                         <div class="field">
-                            <label id="personNumberLabel">Caller Number</label>
+                            <label id="personNumberLabel" class="required">Caller Number</label>
                             <input type="text" id="mCallerNumber" readonly />
                         </div>
                         <div class="field">
-                            <label>Category</label>
+                            <label class="required">Category</label>
                             <input type="text" id="mCategory" readonly />
                         </div>
                     </div>
 
                     <div class="field">
-                        <label>Remarks</label>
+                        <label class="required">Remarks</label>
                         <textarea id="mRemarks" placeholder="Enter remarks / progress update"></textarea>
                     </div>
 
                     <div class="modal-row">
                         <div class="attach-block" style="flex:1;">
-                            <div class="attach-block-title">BEFORE IMAGE <span style="color:var(--error);">*</span></div>
+                            <div class="attach-block-title">BEFORE IMAGE (optional)</div>
                             <div class="attach-row">
                                 <label class="file-select-btn" for="mBeforeImage">SELECT IMAGE</label>
                                 <input type="file" id="mBeforeImage" class="hidden-file-input" accept="image/*" />
@@ -802,7 +888,7 @@
                             </div>
                         </div>
                         <div class="attach-block" style="flex:1;">
-                            <div class="attach-block-title">AFTER IMAGE <span style="color:var(--error);">*</span></div>
+                            <div class="attach-block-title">AFTER IMAGE (optional)</div>
                             <div class="attach-row">
                                 <label class="file-select-btn" for="mAfterImage">SELECT IMAGE</label>
                                 <input type="file" id="mAfterImage" class="hidden-file-input" accept="image/*" />
@@ -886,6 +972,7 @@
                 // ticket popup menu state
                 var $ticketMenu = $("#ticketMenu");
                 var menuRow = null;
+                var mobileMenuButton = null;
 
                 function callProcedure(procedureName, params) {
                     return $.ajax({
@@ -921,8 +1008,9 @@
 
                     var startDate = $("#fStartDate").val();
                     var endDate = $("#fEndDate").val();
-                    var mobile = $("#fMobile").val();
-                    var ticketId = $("#fTicketId").val();
+                    var search = $("#fSearch").val().trim();
+                    var mobile = /^\d{10}$/.test(search) ? search : "";
+                    var ticketId = mobile ? "" : search;
 
                     callProcedure("sp_data_pdo_rtm", [startDate, endDate, mobile, ticketId, SOURCE, USERNAME, ""])
                             .done(function (resp) {
@@ -1057,14 +1145,17 @@
                 function renderTable() {
                     var $headRow = $("#tableHeadRow").empty();
                     var $body = $("#tableBody").empty();
+                    var $mobileBody = $("#mobileComplaintList").empty();
 
                     if (!columns.length || !rows.length) {
                         $("#dataTable").hide();
+                        $mobileBody.hide();
                         $("#emptyState").show();
                         updatePaginationInfo(0, 0, 0);
                         return;
                     }
                     $("#dataTable").show();
+                    $mobileBody.show();
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
@@ -1123,6 +1214,62 @@
                             $tr.append($td);
                         });
                         $body.append($tr);
+
+                        var ticketId = row["Ticket ID"] || row[columns[1]] || "";
+                        var citizenName = row["Citizen Name"] || row["Caller Name"]
+                            || row["Complainant"] || row["Name"] || "";
+                        var ticketDate = row["Date"] || row["Creation Date"] || row["Created Date"] || "";
+                        var $card = $("<details></details>").addClass("mobile-complaint-card");
+                        var $summary = $("<summary></summary>");
+                        var $heading = $("<span></span>").addClass("mobile-card-heading");
+                        $heading.append($("<span></span>").addClass("mobile-card-ticket").text(ticketId ? "#" + ticketId : "#Complaint"));
+                        if (ticketDate) {
+                            $heading.append($("<span></span>").addClass("mobile-card-date").text(ticketDate));
+                        }
+                        if (citizenName) {
+                            $heading.append($("<span></span>").addClass("mobile-card-date").text(citizenName));
+                        }
+                        var $mobileDots = $("<button></button>")
+                            .addClass("dots-btn mobile-card-menu")
+                            .attr("type", "button")
+                            .html("&#8942;");
+                        $mobileDots.on("click", function (event) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (mobileMenuButton === this && $ticketMenu.hasClass("open")) {
+                                closeTicketMenu();
+                                mobileMenuButton = null;
+                                return;
+                            }
+                            mobileMenuButton = this;
+                            openTicketMenu(event.currentTarget, row);
+                        });
+                        $summary.append($heading).append($mobileDots);
+                        $card.append($summary);
+
+                        var $details = $("<div></div>").addClass("mobile-card-details");
+                        columns.forEach(function (colName) {
+                            if (/caller number|citizen number|mobile number/i.test(colName)) return;
+                            if (/^taluka$|^gram panchayat$|agent number|nodal officer|nodal remarks|nodal officer update date|assigned pdo executive|pdo exec number/i.test(colName)) return;
+                            var value = row[colName] != null ? row[colName] : "";
+                            var $field = $("<div></div>").addClass("mobile-card-field");
+                            var label = /caller name|complainant|^name$/i.test(colName)
+                                ? "Citizen Name" : colName;
+                            $field.append($("<span></span>").addClass("mobile-card-label").text(label));
+                            if (colName === "Ticket Stage") {
+                                $field.append(stageBadge(value));
+                            } else {
+                                $field.append($("<span></span>").addClass("mobile-card-value").text(value));
+                            }
+                            $details.append($field);
+                        });
+                        $card.append($details);
+                        $card.on("toggle", function () {
+                            if (this.open) {
+                                $("#mobileComplaintList details").not(this).removeAttr("open");
+                            }
+                        });
+                        $mobileBody.append($card);
                     });
 
                     updatePaginationInfo(start + 1, end, totalRows);
@@ -1163,8 +1310,7 @@
                 $("#btnClear").on("click", function () {
                     $("#fStartDate").val("");
                     $("#fEndDate").val("");
-                    $("#fMobile").val("");
-                    $("#fTicketId").val("");
+                    $("#fSearch").val("");
                     $("#fCategory").val("");
 
                     activeStage = "Received";
@@ -1376,9 +1522,12 @@
                 function openTicketMenu(anchorEl, row) {
                     menuRow = row;
                     var rect = anchorEl.getBoundingClientRect();
+                    var menuWidth = $ticketMenu.outerWidth() || 180;
+                    var maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
+                    var left = Math.max(8, Math.min(rect.left, maxLeft));
                     $ticketMenu.css({
                         top: (rect.bottom + window.scrollY + 6) + "px",
-                        left: (rect.left + window.scrollX) + "px"
+                        left: (left + window.scrollX) + "px"
                     }).addClass("open");
                 }
 
@@ -1460,10 +1609,12 @@
 
                 function refreshUpdateButtonState() {
                     var status = $("#mStatus").val();
+                    var remarksOk = $.trim($("#mRemarks").val() || "").length > 0;
+                    var complaintFieldsOk = $.trim($("#mCallerNumber").val() || "").length > 0
+                        && $.trim($("#mCategory").val() || "").length > 0;
                     var baseEditable = !$("#mStatus").prop("disabled");
                     var statusOk = (status === "Resolved" || status === "Resolved_Reworked");
-                    var imagesOk = (mobileEvidence ? !!savedBeforePath : !!beforeImageFile) && !!afterImageFile;
-                    $("#btnUpdateModal").prop("disabled", !(baseEditable && statusOk && imagesOk));
+                    $("#btnUpdateModal").prop("disabled", !(baseEditable && statusOk && remarksOk && complaintFieldsOk));
                 }
 
                 $("#mBeforeImage").on("change", function (e) {
@@ -1476,10 +1627,17 @@
                         refreshUpdateButtonState();
                         return;
                     }
-                    beforeImageFile = (files && files[0]) || null;
-                    $("#beforeFileLabel").text(beforeImageFile ? beforeImageFile.name : "No file selected");
-                    $("#btnSaveBeforeModal").prop("disabled", !beforeImageFile);
-                    refreshUpdateButtonState();
+                    var selectedBefore = (files && files[0]) || null;
+                    window.compressPhotoFile(selectedBefore).then(function (compressed) {
+                        beforeImageFile = compressed;
+                        $("#beforeFileLabel").text(beforeImageFile ? beforeImageFile.name : "No file selected");
+                        $("#btnSaveBeforeModal").prop("disabled", !beforeImageFile);
+                        refreshUpdateButtonState();
+                    }).catch(function (error) {
+                        beforeImageFile = null;
+                        $("#beforeFileLabel").text("No file selected");
+                        alert(error.message || "Photo compression failed");
+                    });
                 });
 
                 $("#btnSaveBeforeModal").on("click", function () {
@@ -1521,9 +1679,16 @@
                         refreshUpdateButtonState();
                         return;
                     }
-                    afterImageFile = (files && files[0]) || null;
-                    $("#afterFileLabel").text(afterImageFile ? afterImageFile.name : "No file selected");
-                    refreshUpdateButtonState();
+                    var selectedAfter = (files && files[0]) || null;
+                    window.compressPhotoFile(selectedAfter).then(function (compressed) {
+                        afterImageFile = compressed;
+                        $("#afterFileLabel").text(afterImageFile ? afterImageFile.name : "No file selected");
+                        refreshUpdateButtonState();
+                    }).catch(function (error) {
+                        afterImageFile = null;
+                        $("#afterFileLabel").text("No file selected");
+                        alert(error.message || "Photo compression failed");
+                    });
                 });
 
                 $("#btnAcceptModal").on("click", function () {
@@ -1559,6 +1724,9 @@
                 $("#mStatus").on("change", function () {
                     refreshUpdateButtonState();
                 });
+                $("#mRemarks, #mCallerNumber, #mCategory").on("input change", function () {
+                    refreshUpdateButtonState();
+                });
 
                 $("#btnUpdateModal").on("click", function () {
                     if (!currentTicketId) {
@@ -1581,12 +1749,12 @@
                         return;
                     }
 
-                    if (!(mobileEvidence ? savedBeforePath : beforeImageFile)) {
-                        alert("please select the before image!");
+                    if (!$.trim($("#mRemarks").val() || "")) {
+                        alert("Please enter remarks.");
                         return;
                     }
-                    if (!afterImageFile) {
-                        alert("please select the after image!");
+                    if (!$.trim($("#mCallerNumber").val() || "") || !$.trim($("#mCategory").val() || "")) {
+                        alert("Complaint details are incomplete.");
                         return;
                     }
 

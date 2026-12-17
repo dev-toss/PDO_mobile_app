@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <web-app version="3.1" xmlns="http://xmlns.jcp.org/xml/ns/javaee" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd">
+    <listener>
+        <listener-class>com.sampark.MediaRetentionCleanupListener</listener-class>
+    </listener>
     <filter>
         <filter-name>OfficerAuthFilter</filter-name>
         <filter-class>com.sampark.OfficerAuthFilter</filter-class>
     </filter>
-    <filter-mapping>
-        <filter-name>OfficerAuthFilter</filter-name>
-        <url-pattern>/index.html</url-pattern>
-    </filter-mapping>
     <filter-mapping>
         <filter-name>OfficerAuthFilter</filter-name>
         <url-pattern>/pdodashboard.html</url-pattern>
@@ -30,14 +29,6 @@
     </filter-mapping>
     <filter-mapping>
         <filter-name>OfficerAuthFilter</filter-name>
-        <url-pattern>/nodal/status-update</url-pattern>
-    </filter-mapping>
-    <filter-mapping>
-        <filter-name>OfficerAuthFilter</filter-name>
-        <url-pattern>/PdoStatusUpdateServlet</url-pattern>
-    </filter-mapping>
-    <filter-mapping>
-        <filter-name>OfficerAuthFilter</filter-name>
         <url-pattern>/pdo/status-update</url-pattern>
     </filter-mapping>
     <filter-mapping>
@@ -55,10 +46,6 @@
     <servlet>
         <servlet-name>Config</servlet-name>
         <servlet-class>com.sampark.Config</servlet-class>
-    </servlet>
-    <servlet>
-        <servlet-name>PdoStatusUpdateServlet</servlet-name>
-        <servlet-class>com.sampark.PdoStatusUpdateServlet</servlet-class>
     </servlet>
     <servlet>
         <servlet-name>statusupdate</servlet-name>
@@ -92,9 +79,17 @@
         <servlet-name>OfficerAuthServlet</servlet-name>
         <servlet-class>com.sampark.OfficerAuthServlet</servlet-class>
     </servlet>
+    <servlet>
+        <servlet-name>OfficerAccountMasterServlet</servlet-name>
+        <servlet-class>com.sampark.OfficerAccountMasterServlet</servlet-class>
+    </servlet>
     <servlet-mapping>
         <servlet-name>OfficerAuthServlet</servlet-name>
         <url-pattern>/officer-auth</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>OfficerAccountMasterServlet</servlet-name>
+        <url-pattern>/officer-account-master</url-pattern>
     </servlet-mapping>
     <servlet-mapping>
         <servlet-name>Api</servlet-name>
@@ -103,10 +98,6 @@
     <servlet-mapping>
         <servlet-name>Config</servlet-name>
         <url-pattern>/Config</url-pattern>
-    </servlet-mapping>
-    <servlet-mapping>
-        <servlet-name>PdoStatusUpdateServlet</servlet-name>
-        <url-pattern>/PdoStatusUpdateServlet</url-pattern>
     </servlet-mapping>
     <servlet-mapping>
         <servlet-name>statusupdate</servlet-name>

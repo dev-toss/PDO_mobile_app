@@ -4,9 +4,9 @@ Android-only Flutter app. Citizens can register a complaint and check its
 status in the live citizen portal. Officer sign-in is native to the APK; after
 sign-in, the existing officer dashboard opens in a full-screen WebView.
 
-Browser citizen complaints go first to the mapped Nodal Officer for PDO assignment.
+Citizen complaints in the mobile deployment go directly to the mapped PDO.
 If the direct-routing migration was previously applied, run
-[`citizen_restore_nodal_routing.sql`](../db/citizen_restore_nodal_routing.sql)
+The mobile deployment uses the direct-routing migration in the database folder.
 after it. Fresh installations only need the intake and account migrations.
 
 For the Android mobile citizen flow, apply
@@ -40,13 +40,13 @@ WebView.
 Citizen and dashboard pages open at their configured URLs without appending a
 username or user ID. To change a URL, use `--dart-define` with
 `CITIZEN_PORTAL_WEB_URL`,
-`NODAL_DASHBOARD_WEB_URL`, `CEO_DASHBOARD_WEB_URL`, `EO_DASHBOARD_WEB_URL`,
+`CEO_DASHBOARD_WEB_URL`, `EO_DASHBOARD_WEB_URL`,
 or `PDO_DASHBOARD_WEB_URL`. The
 Android WebView supports file selection for CRM upload forms. All portals default
-to `https://vbot.samparkccs.in:8553/pdocrm/`. Overrides must also use HTTPS.
+to `https://vbot.samparkccs.in:8553/pdomobile/`. Overrides must also use HTTPS.
 
-Officer sign-in uses `asterisk.tbl_users`. The dashboard role mapping is
-Nodal=35, PDO=36, EO=37, and CEO=38. The existing CRM encryption password is
+Officer sign-in uses the mobile deployment's `officer_account_master`. The dashboard role mapping is
+PDO=36, EO=37, and CEO=38. The existing CRM encryption password is
 read from `officer.auth.password` in local `src/java/db.properties`; that
 file is git-ignored and packaged as protected `WEB-INF/classes/db.properties`
 in the WAR. Keep it out of source control and the APK. The APK stores the
@@ -61,7 +61,7 @@ shared number for client production accounts; replace it with each officer's
 matching CRM mobile number so dashboard queues remain correctly scoped.
 
 The showcase officer seed script is `../db/provision_showcase_officers.sql`.
-It creates Nodal, PDO, and EO accounts from enabled village-master phone
+It creates PDO and EO accounts from enabled village-master phone
 mappings, cloning the existing per-role demo password ciphertext. It also
 changes the four named demo accounts to use their mobile as login ID. The
 CEO's account comes from the existing demo row because CEO is not in the GP

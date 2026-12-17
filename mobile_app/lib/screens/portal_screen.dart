@@ -16,12 +16,17 @@ const _filePickerChannel = MethodChannel('pdo.crm/file_picker');
 const _mobileCitizenMarkerScript = r'''
 (() => {
   document.cookie = 'pdo_mobile_app=1; Path=/; Secure; SameSite=Lax';
+  const header = document.querySelector('body > header');
+  if (header) header.remove();
 })();
 ''';
 
 // Enhance the existing upload fields; the portal still submits its usual multipart form.
 const _photoControls = r'''
 (() => {
+  const isKannada = new URLSearchParams(location.search).get('lang') === 'kn'
+    || document.documentElement.lang === 'kn';
+  const label = (english, kannada) => isKannada ? kannada : english;
   for (const [id, kind, title] of [
     ['mBeforeImage', 'before', 'Take before photo / ಮೊದಲು ಫೋಟೋ ತೆಗೆಯಿರಿ'],
     ['mAfterImage', 'after', 'Take after photo / ನಂತರ ಫೋಟೋ ತೆಗೆಯಿರಿ']
@@ -41,7 +46,7 @@ const _photoControls = r'''
   const button = document.createElement('button');
   button.type = 'button';
   button.id = 'gram-photo-button';
-  button.textContent = 'Take photo / ಫೋಟೋ ತೆಗೆಯಿರಿ';
+  button.textContent = 'Take/upload photo / ಫೋಟೋ ತೆಗೆಯಿರಿ/ಅಪ್‌ಲೋಡ್ ಮಾಡಿ';
   const photoBox = document.createElement('div');
   photoBox.id = 'gramaphone-photo-box';
   Object.assign(photoBox.style, {
@@ -57,14 +62,20 @@ const _photoControls = r'''
   const photos = document.createElement('div');
   Object.assign(photos.style, { marginTop: '8px' });
   photoBox.append(button, photos);
-  audio.before(photoBox);
   const voiceBox = document.createElement('div');
   voiceBox.id = 'gramaphone-voice-box';
   Object.assign(voiceBox.style, {
     border: '1px solid #d7c9da', borderRadius: '8px',
     padding: '10px', margin: '10px 0', background: '#fff'
   });
-  photoBox.after(voiceBox);
+  const description = document.getElementById('description');
+  const descriptionField = description?.closest('.field');
+  if (descriptionField) {
+    descriptionField.before(photoBox);
+  } else {
+    audio.before(photoBox);
+  }
+  audio.before(voiceBox);
   audio.form.addEventListener('reset', () => {
     photos.replaceChildren();
     voicePreview.replaceChildren();
@@ -109,6 +120,20 @@ const _photoControls = r'''
     };
     field.click();
   };
+  const before = document.getElementById('mBeforeImage');
+  const after = document.getElementById('mAfterImage');
+  if (before && before.labels[0]) before.labels[0].textContent = label('Take before photo', '\u0cae\u0ccb\u0ca6\u0cb2\u0cc1 \u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf');
+  if (after && after.labels[0]) after.labels[0].textContent = label('Take after photo', '\u0ca8\u0c82\u0ca4\u0cb0 \u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf');
+  button.textContent = label('Take/upload photo', '\u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf/\u0c85\u0caa\u0ccd\u0cb2\u0ccb\u0ca1\u0ccd \u0cae\u0cbe\u0ca1\u0cbf');
+  voiceButton.textContent = label('Record voice note', '\u0ca7\u0ccd\u0cb5\u0ca8\u0cbf \u0c9f\u0cbf\u0caa\u0ccd\u0caa\u0ca3\u0cbf');
+  new MutationObserver(() => {
+    voicePreview.querySelectorAll('button').forEach((item) => {
+      if (item !== voiceButton) item.textContent = label('Delete recording', '\u0ca7\u0ccd\u0cb5\u0ca8\u0cbf\u0caf\u0ca8\u0ccd\u0ca8\u0cc1 \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf');
+    });
+    photos.querySelectorAll('button').forEach((item) => {
+      item.textContent = label('Remove', '\u0ca4\u0cc6\u0c97\u0cc6\u0ca6\u0cc1\u0cb9\u0cbe\u0c95\u0cbf');
+    });
+  }).observe(voicePreview, {childList: true, subtree: true});
   button.onclick = () => {
     if (photos.querySelectorAll('input').length + audio.files.length >= 4) {
       alert('Up to four attachments per complaint.'); return;
@@ -141,50 +166,44 @@ const _photoControls = r'''
 ''';
 
 const _datePlaceholderScript = r'''
-(function () {
-  var styleId = 'pdo-date-placeholder-style';
+(() => {
+  const styleId = 'pdo-date-placeholder-style';
   if (!document.getElementById(styleId)) {
-    var style = document.createElement('style');
+    const style = document.createElement('style');
     style.id = styleId;
     style.textContent =
-        '.pdo-date-field-wrap{position:relative;display:block;width:100%;min-width:0}' +
-        '.pdo-date-field-wrap>input[type=date]{width:100%;box-sizing:border-box}' +
-        '.pdo-date-placeholder{position:absolute;top:50%;transform:translateY(-50%);' +
-        'pointer-events:none;white-space:nowrap;color:#737373;font:inherit;z-index:1}' +
-        '.pdo-date-placeholder[hidden]{display:none!important}';
+      '.pdo-date-field-wrap{position:relative;display:block;width:100%;min-width:0}' +
+      '.pdo-date-field-wrap>input[type=date]{width:100%;box-sizing:border-box}' +
+      '.pdo-date-field-wrap>input[type=date].pdo-date-empty{color:transparent}' +
+      '.pdo-date-placeholder{position:absolute;top:50%;transform:translateY(-50%);' +
+      'pointer-events:none;white-space:nowrap;color:#737373;font:inherit;z-index:1}' +
+      '.pdo-date-placeholder[hidden]{display:none!important}';
     document.head.appendChild(style);
   }
-
   function syncPlaceholders() {
-    document.querySelectorAll('input[type="date"]').forEach(function (input) {
-      var wrapper = input.parentElement;
+    document.querySelectorAll('input[type="date"]').forEach((input) => {
+      let wrapper = input.parentElement;
       if (!wrapper || !wrapper.classList.contains('pdo-date-field-wrap')) {
         wrapper = document.createElement('span');
         wrapper.className = 'pdo-date-field-wrap';
         input.parentNode.insertBefore(wrapper, input);
         wrapper.appendChild(input);
-
-        var placeholder = document.createElement('span');
+        const placeholder = document.createElement('span');
         placeholder.className = 'pdo-date-placeholder';
         placeholder.textContent = input.getAttribute('placeholder') || 'Select date';
         placeholder.style.left = getComputedStyle(input).paddingLeft;
         placeholder.style.fontSize = getComputedStyle(input).fontSize;
         wrapper.appendChild(placeholder);
       }
-
-      var label = wrapper.querySelector('.pdo-date-placeholder');
-      if (label) {
-        label.hidden = input.value !== '';
-      }
+      const empty = input.value === '';
+      input.classList.toggle('pdo-date-empty', empty);
+      const placeholder = wrapper.querySelector('.pdo-date-placeholder');
+      if (placeholder) placeholder.hidden = !empty;
     });
   }
-
   syncPlaceholders();
   document.addEventListener('input', syncPlaceholders, true);
   document.addEventListener('change', syncPlaceholders, true);
-  document.addEventListener('click', function () {
-    window.setTimeout(syncPlaceholders, 0);
-  }, true);
 })();
 ''';
 
@@ -458,10 +477,45 @@ class _PortalScreenState extends State<PortalScreen> {
     if (kind != null) {
       final page = Uri.tryParse(await _controller.currentUrl() ?? '');
       if (page != _uri || page?.scheme != 'https') return const [];
-      return await _filePickerChannel.invokeListMethod<String>('capturePhoto', {
-            'label': kind,
-          }) ??
-          const [];
+      if (!mounted) return const [];
+      final source = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            widget.kannada ? 'ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ' : 'Choose photo source',
+          ),
+          content: Text(
+            widget.kannada
+                ? 'ಕ್ಯಾಮೆರಾ ಅಥವಾ ಗ್ಯಾಲರಿಯಿಂದ ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ.'
+                : 'Choose camera or gallery/file manager.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('camera'),
+              child: Text(widget.kannada ? 'ಕ್ಯಾಮೆರಾ' : 'Camera'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('gallery'),
+              child: Text(widget.kannada ? 'ಗ್ಯಾಲರಿ' : 'Gallery / Files'),
+            ),
+          ],
+        ),
+      );
+      if (source == 'camera') {
+        return await _filePickerChannel.invokeListMethod<String>(
+              'capturePhoto',
+              {'label': kind},
+            ) ??
+            const [];
+      }
+      if (source == 'gallery') {
+        return await _filePickerChannel.invokeListMethod<String>('pickFiles', {
+              'allowMultiple': false,
+              'acceptTypes': ['image/*'],
+            }) ??
+            const [];
+      }
+      return const [];
     }
 
     final selectedFiles = await _filePickerChannel.invokeListMethod<String>(
@@ -506,21 +560,31 @@ class _PortalScreenState extends State<PortalScreen> {
         statusBarBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
-        appBar: widget.officerDashboard
-            ? AppBar(
-                automaticallyImplyLeading: false,
-                actions: [
-                  TextButton.icon(
-                    onPressed: _loggingOut ? null : _logout,
-                    icon: const Icon(Icons.logout),
-                    label: Text(widget.kannada ? 'ನಿರ್ಗಮಿಸಿ' : 'Log out'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onPrimary,
-                    ),
-                  ),
-                ],
-              )
-            : null,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            tooltip: widget.kannada ? 'ಹಿಂದೆ' : 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          actions: [
+            if (widget.officerDashboard)
+              TextButton.icon(
+                onPressed: _loggingOut ? null : _logout,
+                icon: const Icon(Icons.logout),
+                label: Text(widget.kannada ? 'ನಿರ್ಗಮಿಸಿ' : 'Log out'),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onPrimary,
+                ),
+              ),
+            IconButton(
+              tooltip: widget.kannada ? 'ಮುಖಪುಟ' : 'Home',
+              icon: const Icon(Icons.home_outlined),
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
+            ),
+          ],
+        ),
         backgroundColor: theme.colorScheme.primary,
         body: SafeArea(
           top: true,

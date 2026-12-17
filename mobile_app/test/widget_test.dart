@@ -7,7 +7,6 @@ void main() {
   test('CRM pages open directly without adding a username parameter', () {
     final portalUris = [
       AppConfig.citizenPortalUri,
-      AppConfig.nodalDashboardUri,
       AppConfig.ceoDashboardUri,
       AppConfig.eoDashboardUri,
       AppConfig.pdoDashboardUri,
@@ -17,10 +16,9 @@ void main() {
       expect(uri!.queryParameters.containsKey('username'), isFalse);
     }
 
-    expect(AppConfig.nodalDashboardUri?.path, '/pdocrm/index.html');
-    expect(AppConfig.ceoDashboardUri?.path, '/pdocrm/ceodashboard.html');
-    expect(AppConfig.eoDashboardUri?.path, '/pdocrm/eodashboard.html');
-    expect(AppConfig.pdoDashboardUri?.path, '/pdocrm/pdodashboard.html');
+    expect(AppConfig.ceoDashboardUri?.path, '/pdomobile/ceodashboard.html');
+    expect(AppConfig.eoDashboardUri?.path, '/pdomobile/eodashboard.html');
+    expect(AppConfig.pdoDashboardUri?.path, '/pdomobile/pdodashboard.html');
   });
 
   testWidgets('shows citizen and officer entry points', (tester) async {
@@ -32,6 +30,6 @@ void main() {
 
     expect(find.text('Gramaphone Chitradurga'), findsOneWidget);
     expect(find.text('I am a citizen'), findsOneWidget);
-    expect(find.text('I am an officer'), findsOneWidget);
+    expect(find.text('I am officer/employee'), findsOneWidget);
   });
 }

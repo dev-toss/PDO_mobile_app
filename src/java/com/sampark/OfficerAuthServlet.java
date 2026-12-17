@@ -2,18 +2,11 @@ package com.sampark;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.nio.charset.Charset;
-import java.security.GeneralSecurityException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.Base64;
-import java.util.ResourceBundle;
-import javax.crypto.Cipher;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
-import javax.crypto.spec.PBEParameterSpec;
-import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -25,141 +18,114 @@ public class OfficerAuthServlet extends HttpServlet {
     static final String SESSION_ROLE = "officerRole";
     static final String SESSION_LOGIN = "officerLoginId";
     static final String SESSION_IDENTITY = "officerDashboardIdentity";
-    private static final byte[] SALT = new byte[] {-34, 51, 16, 18, -34, 51, 16, 18};
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setCharacterEncoding("UTF-8");
         response.setContentType("application/json;charset=UTF-8");
-        response.setHeader("Cache-Control", "no-store");
-        String role = sessionRole(request);
         JSONObject result = new JSONObject();
+        String role = sessionRole(request);
         result.put("authenticated", role != null);
-        if (role != null) {
-            result.put("role", role);
-            result.put("dashboard", dashboardPath(role));
-        }
+        if (role != null) result.put("role", role).put("dashboard", dashboardPath(role));
         response.getWriter().write(result.toString());
     }
 
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         request.setCharacterEncoding("UTF-8");
         response.setCharacterEncoding("UTF-8");
         response.setContentType("application/json;charset=UTF-8");
-        response.setHeader("Cache-Control", "no-store");
         JSONObject result = new JSONObject();
         try {
             JSONObject body = new JSONObject(readBody(request));
-            if ("logout".equals(body.optString("action", ""))) {
-                HttpSession current = request.getSession(false);
-                if (current != null) current.invalidate();
+            String action = body.optString("action", "");
+            if ("logout".equals(action)) {
+                HttpSession session = request.getSession(false);
+                if (session != null) session.invalidate();
                 clearSessionCookie(request, response);
                 result.put("success", true);
-                response.getWriter().write(result.toString());
-                return;
-            }
-            HttpSession previousSession = request.getSession(false);
-            if (previousSession != null
-                    && previousSession.getAttribute(SESSION_ROLE) != null) {
-                previousSession.invalidate();
-            }
-            String loginId = body.optString("username", "").trim();
-            String password = body.optString("password", "");
-            String requestedRole = body.optString("role", "").trim().toUpperCase();
-            String expectedRoleCode = roleCode(requestedRole);
-            if (expectedRoleCode == null) {
-                response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-                result.put("success", false);
-                result.put("message", "This dashboard role is not configured on the server.");
-            } else if (loginId.isEmpty() || password.isEmpty()) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                result.put("success", false);
-                result.put("message", "Enter your user ID, password, and dashboard role.");
+            } else if ("forgot".equals(action)) {
+                requestReset(body.optString("username", "").trim(), result, response);
             } else {
-                authenticate(request, loginId, password, requestedRole, expectedRoleCode, result, response);
+                HttpSession previous = request.getSession(false);
+                if (previous != null && previous.getAttribute(SESSION_ROLE) != null) previous.invalidate();
+                String loginId = body.optString("username", "").trim();
+                String password = body.optString("password", "");
+                String role = body.optString("role", "").trim().toUpperCase();
+                String roleCode = roleCode(role);
+                if (roleCode == null || loginId.isEmpty() || password.isEmpty()) {
+                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    result.put("success", false).put("message", "Enter mobile number, password, and role.");
+                } else authenticate(request, loginId, password, role, roleCode, result, response);
             }
         } catch (IllegalStateException error) {
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-            result.put("success", false);
-            result.put("message", error.getMessage());
+            result.put("success", false).put("message", error.getMessage());
         } catch (Exception error) {
             Config.log("Officer login failed: " + error.getClass().getSimpleName());
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            result.put("success", false);
-            result.put("message", "Unable to sign in right now. Please try again.");
+            result.put("success", false).put("message", "Unable to process the request.");
         }
         response.getWriter().write(result.toString());
     }
 
-    private void authenticate(HttpServletRequest request, String loginId, String password,
-            String role, String roleCode, JSONObject result, HttpServletResponse response)
-            throws Exception {
-        String submittedCipher = encrypt(password);
+    private void authenticate(HttpServletRequest request, String mobile, String password,
+            String role, String roleCode, JSONObject result, HttpServletResponse response) throws Exception {
+        if (!mobile.matches("[0-9]{10}")) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            result.put("success", false).put("message", "Enter a valid 10-digit mobile number.");
+            return;
+        }
         try (Connection connection = Config.getConnection()) {
-            if (connection == null) {
-                throw new IllegalStateException("Officer authentication database is unavailable.");
-            }
-            String sql = "SELECT u_password, u_role, u_status, u_mobile "
-                    + "FROM asterisk.tbl_users WHERE u_login_id = ? AND u_role = ?";
+            if (connection == null) throw new IllegalStateException("Officer authentication database is unavailable.");
+            String sql = "SELECT password_ciphertext, status FROM officer_account_master "
+                    + "WHERE mobile_number = ? AND role_code = ?";
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, loginId);
-                statement.setString(2, roleCode);
+                statement.setString(1, mobile);
+                statement.setInt(2, Integer.parseInt(roleCode));
                 try (ResultSet rows = statement.executeQuery()) {
-                    if (!rows.next()
-                            || !"A".equalsIgnoreCase(rows.getString("u_status"))
-                            || !constantTimeEquals(submittedCipher, rows.getString("u_password"))) {
+                    if (!rows.next() || !"A".equalsIgnoreCase(rows.getString("status"))
+                            || !constantTimeEquals(password, OfficerCrypto.decrypt(rows.getString("password_ciphertext")))) {
                         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                        result.put("success", false);
-                        result.put("message", "User ID, password, or selected dashboard is incorrect.");
+                        result.put("success", false).put("message", "Mobile number, password, or role is incorrect.");
                         return;
                     }
-                    String mobile = rows.getString("u_mobile");
-                    String dashboardIdentity = mobile == null || mobile.trim().isEmpty()
-                            ? loginId : mobile.trim();
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE officer_account_master SET last_login_at = NOW(), updated_at = NOW() WHERE mobile_number = ? AND role_code = ?")) {
+                        update.setString(1, mobile);
+                        update.setInt(2, Integer.parseInt(roleCode));
+                        update.executeUpdate();
+                    }
                     HttpSession session = request.getSession(true);
                     request.changeSessionId();
                     session.setMaxInactiveInterval(0);
                     session.setAttribute(SESSION_ROLE, role);
-                    session.setAttribute(SESSION_LOGIN, loginId);
-                    session.setAttribute(SESSION_IDENTITY, dashboardIdentity);
+                    session.setAttribute(SESSION_LOGIN, mobile);
+                    session.setAttribute(SESSION_IDENTITY, mobile);
                     persistSessionCookie(request, response, session.getId());
-                    result.put("success", true);
-                    result.put("role", role);
-                    result.put("dashboard", dashboardPath(role));
+                    result.put("success", true).put("role", role).put("dashboard", dashboardPath(role));
                 }
             }
         }
     }
 
-    private static void persistSessionCookie(
-            HttpServletRequest request, HttpServletResponse response, String sessionId) {
-        response.setHeader("Set-Cookie", "JSESSIONID=" + sessionId
-                + "; Path=" + request.getContextPath() + "/; Max-Age=315360000"
-                + "; HttpOnly; Secure; SameSite=Lax");
-    }
-
-    private static void clearSessionCookie(
-            HttpServletRequest request, HttpServletResponse response) {
-        response.setHeader("Set-Cookie", "JSESSIONID=; Path=" + request.getContextPath()
-                + "/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
-    }
-
-    private static String readBody(HttpServletRequest request) throws IOException {
-        StringBuilder body = new StringBuilder();
-        try (BufferedReader reader = request.getReader()) {
-            String line;
-            while ((line = reader.readLine()) != null) body.append(line);
+    private void requestReset(String mobile, JSONObject result, HttpServletResponse response) throws Exception {
+        if (!mobile.matches("[0-9]{10}")) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            result.put("success", false).put("message", "Enter a valid 10-digit mobile number.");
+            return;
         }
-        return body.toString();
+        try (Connection connection = Config.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "UPDATE officer_account_master SET reset_requested = 1, updated_at = NOW() WHERE mobile_number = ?")) {
+            statement.setString(1, mobile);
+            statement.executeUpdate();
+        }
+        result.put("success", true).put("message", "Password reset request sent to User Master.");
     }
 
-    static String roleCode(String role) {
-        if (role == null) return null;
-        switch (role.toUpperCase()) {
-            case "NODAL": return "35";
+    private static String roleCode(String role) {
+        switch (role == null ? "" : role.toUpperCase()) {
             case "PDO": return "36";
             case "EO": return "37";
             case "CEO": return "38";
@@ -169,7 +135,6 @@ public class OfficerAuthServlet extends HttpServlet {
 
     static String dashboardPath(String role) {
         switch (role) {
-            case "NODAL": return "index.html";
             case "PDO": return "pdodashboard.html";
             case "EO": return "eodashboard.html";
             case "CEO": return "ceodashboard.html";
@@ -190,36 +155,31 @@ public class OfficerAuthServlet extends HttpServlet {
     }
 
     static String identityOrRequestValue(HttpServletRequest request, String requestValue) {
-        String sessionIdentity = dashboardIdentity(request);
-        return sessionIdentity.isEmpty() ? requestValue : sessionIdentity;
+        String identity = dashboardIdentity(request);
+        return identity.isEmpty() ? requestValue : identity;
     }
 
     static boolean constantTimeEquals(String left, String right) {
         if (left == null || right == null) return false;
-        return java.security.MessageDigest.isEqual(
-                left.getBytes(Charset.forName("UTF-8")),
-                right.getBytes(Charset.forName("UTF-8")));
+        return MessageDigest.isEqual(left.getBytes(StandardCharsets.UTF_8), right.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String encrypt(String plainText) throws GeneralSecurityException {
-        String password;
-        try {
-            password = ResourceBundle.getBundle("db").getString("officer.auth.password").trim();
-        } catch (Exception error) {
-            throw new IllegalStateException(
-                    "Officer authentication is not configured in the deployed db.properties.");
+    private static String readBody(HttpServletRequest request) throws IOException {
+        StringBuilder body = new StringBuilder();
+        try (BufferedReader reader = request.getReader()) {
+            String line;
+            while ((line = reader.readLine()) != null) body.append(line);
         }
-        if (password.isEmpty()) {
-            throw new IllegalStateException(
-                    "Officer authentication is not configured in the deployed db.properties.");
-        }
-        SecretKeyFactory keyFactory = SecretKeyFactory.getInstance("PBEWithMD5AndDES");
-        javax.crypto.SecretKey key = keyFactory.generateSecret(
-                new PBEKeySpec(password.toCharArray()));
-        Cipher cipher = Cipher.getInstance("PBEWithMD5AndDES");
-        cipher.init(Cipher.ENCRYPT_MODE, key,
-                new PBEParameterSpec(SALT, 20));
-        // Match the existing CRM encrypt() implementation's platform-default encoding.
-        return Base64.getEncoder().encodeToString(cipher.doFinal(plainText.getBytes()));
+        return body.toString();
+    }
+
+    private static void persistSessionCookie(HttpServletRequest request, HttpServletResponse response, String id) {
+        response.setHeader("Set-Cookie", "JSESSIONID=" + id + "; Path=" + request.getContextPath()
+                + "/; Max-Age=315360000; HttpOnly; Secure; SameSite=Lax");
+    }
+
+    private static void clearSessionCookie(HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader("Set-Cookie", "JSESSIONID=; Path=" + request.getContextPath()
+                + "/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
     }
 }

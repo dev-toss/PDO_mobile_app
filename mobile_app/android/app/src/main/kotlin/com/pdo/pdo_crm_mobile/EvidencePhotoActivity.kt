@@ -21,7 +21,9 @@ import android.provider.MediaStore
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.FileProvider
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
 import java.net.URL
@@ -251,8 +253,36 @@ class EvidencePhotoActivity : Activity(), LocationListener {
             val text = if (paint.measureText(line) > room) line.take(chars) + "…" else line
             canvas.drawText(text, left + gap, top + size * (1 + index * 1.04f), paint)
         }
-        stamped.outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+        compressToLimit(image, stamped)
         image.recycle()
+    }
+
+    private fun compressToLimit(source: Bitmap, output: File) {
+        var working = source
+        var quality = 85
+        while (true) {
+            val bytes = ByteArrayOutputStream()
+            check(working.compress(Bitmap.CompressFormat.JPEG, quality, bytes))
+            if (bytes.size() <= 200 * 1024 || quality <= 25) {
+                FileOutputStream(output).use { it.write(bytes.toByteArray()) }
+                if (working !== source) working.recycle()
+                return
+            }
+            if (quality > 35) {
+                quality -= 10
+            } else {
+                val nextWidth = maxOf(320, (working.width * 0.8f).toInt())
+                val nextHeight = maxOf(320, (working.height * 0.8f).toInt())
+                if (nextWidth == working.width && nextHeight == working.height) {
+                    quality = 25
+                } else {
+                    val next = Bitmap.createScaledBitmap(working, nextWidth, nextHeight, true)
+                    if (working !== source) working.recycle()
+                    working = next
+                    quality = 80
+                }
+            }
+        }
     }
 
     private fun preview() {

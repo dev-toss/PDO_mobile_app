@@ -18,7 +18,6 @@ import javax.servlet.http.HttpServletResponse;
 public class OfficerAuthFilter implements Filter {
     private static final Map<String, String> DASHBOARD_ROLES = new java.util.HashMap<String, String>();
     static {
-        DASHBOARD_ROLES.put("/index.html", "NODAL");
         DASHBOARD_ROLES.put("/pdodashboard.html", "PDO");
         DASHBOARD_ROLES.put("/eodashboard.html", "EO");
         DASHBOARD_ROLES.put("/ceodashboard.html", "CEO");
@@ -60,8 +59,6 @@ public class OfficerAuthFilter implements Filter {
 
     private static String actionRole(String path) {
         switch (path) {
-            case "/nodal/status-update":
-            case "/PdoStatusUpdateServlet": return "NODAL";
             case "/pdo/status-update": return "PDO";
             case "/eo/review-action": return "EO";
             case "/ceo/upload-action": return "CEO";
@@ -74,9 +71,6 @@ public class OfficerAuthFilter implements Filter {
         String name = procedure.toLowerCase(Locale.ROOT);
         if ("sp_fetchdropdowns".equals(name) || "sp_data_nodal_history".equals(name)) return true;
         switch (role) {
-            case "NODAL":
-                return set("sp_data_nodal_rtm", "sp_data_nodal_fetch",
-                        "sp_data_nodal_assign_eo").contains(name);
             case "PDO":
                 return set("sp_data_pdo_rtm", "sp_data_pdo_fetch").contains(name);
             case "EO":

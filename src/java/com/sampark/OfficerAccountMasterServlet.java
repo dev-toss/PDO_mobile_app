@@ -1,0 +1,203 @@
+package com.sampark;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.ResourceBundle;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class OfficerAccountMasterServlet extends HttpServlet {
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setContentType("application/json;charset=UTF-8");
+        try {
+            authorize(request);
+            JSONArray accounts = new JSONArray();
+            String role = request.getParameter("role");
+            String status = request.getParameter("status");
+            String reset = request.getParameter("reset");
+            String search = request.getParameter("search");
+            StringBuilder query = new StringBuilder(
+                    "SELECT id, mobile_number, officer_name, role_code, role_name, status, "
+                    + "reset_requested, password_ciphertext, created_at, updated_at, last_login_at "
+                    + "FROM officer_account_master WHERE 1=1");
+            List<String> parameters = new ArrayList<String>();
+            if (role != null && !role.trim().isEmpty()) {
+                query.append(" AND role_name = ?");
+                parameters.add(role.trim().toUpperCase());
+            }
+            if (status != null && !status.trim().isEmpty()) {
+                query.append(" AND status = ?");
+                parameters.add(status.trim().toUpperCase());
+            }
+            if ("pending".equalsIgnoreCase(reset)) query.append(" AND reset_requested = 1");
+            if (search != null && !search.trim().isEmpty()) {
+                query.append(" AND (mobile_number LIKE ? OR officer_name LIKE ?)");
+                parameters.add("%" + search.trim() + "%");
+                parameters.add("%" + search.trim() + "%");
+            }
+            query.append(" ORDER BY role_code, officer_name");
+            try (Connection connection = Config.getConnection();
+                 PreparedStatement statement = connection.prepareStatement(query.toString())) {
+                for (int index = 0; index < parameters.size(); index++) {
+                    statement.setString(index + 1, parameters.get(index));
+                }
+                try (ResultSet rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        JSONObject account = new JSONObject();
+                        account.put("id", rows.getLong("id"));
+                        account.put("mobileNumber", rows.getString("mobile_number"));
+                        account.put("officerName", rows.getString("officer_name"));
+                        account.put("roleCode", rows.getInt("role_code"));
+                        account.put("roleName", rows.getString("role_name"));
+                        account.put("status", rows.getString("status"));
+                        account.put("resetRequested", rows.getBoolean("reset_requested"));
+                        account.put("currentPassword", OfficerCrypto.decrypt(rows.getString("password_ciphertext")));
+                        account.put("createdAt", rows.getString("created_at"));
+                        account.put("updatedAt", rows.getString("updated_at"));
+                        account.put("lastLoginAt", rows.getString("last_login_at"));
+                        accounts.put(account);
+                    }
+                }
+            }
+            response.getWriter().write(new JSONObject().put("success", true).put("accounts", accounts).toString());
+        } catch (Exception error) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.getWriter().write(new JSONObject().put("success", false).put("message", error.getMessage()).toString());
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setContentType("application/json;charset=UTF-8");
+        try {
+            authorize(request);
+            JSONObject body = new JSONObject(readBody(request));
+            String action = body.optString("action", "");
+            if ("save".equals(action)) save(body);
+            else if ("update".equals(action)) update(body);
+            else if ("reset".equals(action)) reset(body);
+            else if ("toggle".equals(action)) toggle(body);
+            else throw new IllegalArgumentException("Unknown account action");
+            response.getWriter().write(new JSONObject().put("success", true).toString());
+        } catch (Exception error) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write(new JSONObject().put("success", false).put("message", error.getMessage()).toString());
+        }
+    }
+
+    private void save(JSONObject body) throws Exception {
+        String mobile = body.optString("mobileNumber", "").trim();
+        String name = body.optString("officerName", "").trim();
+        String role = body.optString("roleName", "").trim().toUpperCase();
+        String password = body.optString("password", "");
+        if (password.isEmpty()) password = "Test@123";
+        int roleCode = roleCode(role);
+        if (!mobile.matches("[0-9]{10}") || name.isEmpty() || roleCode == 0) {
+            throw new IllegalArgumentException("Mobile, name, and role are required");
+        }
+        try (Connection connection = Config.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO officer_account_master (mobile_number, officer_name, role_code, role_name, password_ciphertext, status) "
+                     + "VALUES (?,?,?,?,?,'A') ON DUPLICATE KEY UPDATE officer_name=VALUES(officer_name), "
+                     + "password_ciphertext=VALUES(password_ciphertext), status='A', updated_at=NOW()")) {
+            statement.setString(1, mobile);
+            statement.setString(2, name);
+            statement.setInt(3, roleCode);
+            statement.setString(4, role);
+            statement.setString(5, OfficerCrypto.encrypt(password));
+            statement.executeUpdate();
+        }
+    }
+
+    private void reset(JSONObject body) throws Exception {
+        String mobile = body.optString("mobileNumber", "").trim();
+        String role = body.optString("roleName", "").trim().toUpperCase();
+        String password = body.optString("password", "");
+        int roleCode = roleCode(role);
+        if (!mobile.matches("[0-9]{10}") || roleCode == 0 || password.isEmpty()) {
+            throw new IllegalArgumentException("Mobile, role, and password are required");
+        }
+        try (Connection connection = Config.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "UPDATE officer_account_master SET password_ciphertext=?, reset_requested=0, updated_at=NOW() "
+                     + "WHERE mobile_number=? AND role_code=?")) {
+            statement.setString(1, OfficerCrypto.encrypt(password));
+            statement.setString(2, mobile);
+            statement.setInt(3, roleCode);
+            if (statement.executeUpdate() != 1) throw new IllegalArgumentException("Officer account not found");
+        }
+    }
+
+    private void update(JSONObject body) throws Exception {
+        long id = body.optLong("id", 0);
+        String mobile = body.optString("mobileNumber", "").trim();
+        String name = body.optString("officerName", "").trim();
+        String role = body.optString("roleName", "").trim().toUpperCase();
+        String password = body.optString("password", "");
+        String status = "D".equalsIgnoreCase(body.optString("status", "")) ? "D" : "A";
+        int roleCode = roleCode(role);
+        if (id <= 0 || !mobile.matches("[0-9]{10}") || name.isEmpty() || roleCode == 0 || password.isEmpty()) {
+            throw new IllegalArgumentException("All officer details and password are required");
+        }
+        try (Connection connection = Config.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "UPDATE officer_account_master SET mobile_number=?, officer_name=?, role_code=?, role_name=?, "
+                     + "password_ciphertext=?, status=?, reset_requested=0, updated_at=NOW() WHERE id=?")) {
+            statement.setString(1, mobile);
+            statement.setString(2, name);
+            statement.setInt(3, roleCode);
+            statement.setString(4, role);
+            statement.setString(5, OfficerCrypto.encrypt(password));
+            statement.setString(6, status);
+            statement.setLong(7, id);
+            if (statement.executeUpdate() != 1) throw new IllegalArgumentException("Officer account not found");
+        }
+    }
+
+    private void toggle(JSONObject body) throws Exception {
+        String mobile = body.optString("mobileNumber", "").trim();
+        int roleCode = roleCode(body.optString("roleName", "").trim().toUpperCase());
+        String status = "A".equalsIgnoreCase(body.optString("status", "")) ? "D" : "A";
+        try (Connection connection = Config.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "UPDATE officer_account_master SET status=?, updated_at=NOW() WHERE mobile_number=? AND role_code=?")) {
+            statement.setString(1, status);
+            statement.setString(2, mobile);
+            statement.setInt(3, roleCode);
+            statement.executeUpdate();
+        }
+    }
+
+    private void authorize(HttpServletRequest request) {
+        // Access is restricted by the protected admin deployment/network in this showcase.
+    }
+
+    private int roleCode(String role) {
+        switch (role) {
+            case "PDO": return 36;
+            case "EO": return 37;
+            case "CEO": return 38;
+            default: return 0;
+        }
+    }
+
+    private String readBody(HttpServletRequest request) throws IOException {
+        StringBuilder body = new StringBuilder();
+        try (BufferedReader reader = request.getReader()) {
+            String line;
+            while ((line = reader.readLine()) != null) body.append(line);
+        }
+        return body.toString();
+    }
+}

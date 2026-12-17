@@ -148,12 +148,50 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final mobile = _username.text.trim();
+    if (!RegExp(r'^\d{10}$').hasMatch(mobile)) {
+      setState(() => _error = 'Enter your 10-digit mobile number first.');
+      return;
+    }
+    try {
+      final result = await _request(
+        'officerForgotPassword',
+        body: {'username': mobile},
+      );
+      if (mounted) {
+        setState(
+          () => _error = result?['message'] as String? ?? 'Request submitted.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not submit the reset request.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Officer sign in', 'ಅಧಿಕಾರಿ ಪ್ರವೇಶ'))),
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: tr('Back', 'ಹಿಂದೆ'),
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text(tr('Officer sign in', 'ಅಧಿಕಾರಿ ಪ್ರವೇಶ')),
+        actions: [
+          IconButton(
+            tooltip: tr('Home', 'ಮುಖಪುಟ'),
+            icon: const Icon(Icons.home_outlined),
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+          ),
+        ],
+      ),
       body: _busy
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
@@ -181,7 +219,6 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
                                 label: Text(
                                   widget.kannada
                                       ? {
-                                          'NODAL': 'ನೋಡಲ್',
                                           'PDO': 'ಪಿಡಿಒ',
                                           'EO': 'ಇಒ',
                                           'CEO': 'ಸಿಇಒ',
@@ -244,14 +281,14 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
                           onPressed: _signIn,
                           child: Text(tr('Sign in', 'ಪ್ರವೇಶಿಸಿ')),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          tr(
-                            'Signed in with your existing CRM account.',
-                            'ನಿಮ್ಮ ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಸಿಆರ್‌ಎಂ ಖಾತೆಯನ್ನು ಬಳಸಿ.',
+                        TextButton(
+                          onPressed: _forgotPassword,
+                          child: Text(
+                            tr(
+                              'Forgot password?',
+                              'à²ªà²¾à²¸à³à²µà²°à³à²¡à³ à²®à²°à³†à²¤à²¿à²¦à³à²¦à³€à²°à²¾?',
+                            ),
                           ),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall,
                         ),
                       ],
                     ),

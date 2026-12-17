@@ -106,11 +106,9 @@ public class Api extends HttpServlet {
 
     private static int identityParameterIndex(String procedureName) {
         switch (procedureName.toLowerCase(java.util.Locale.ROOT)) {
-            case "sp_data_nodal_rtm":
             case "sp_data_pdo_rtm":
             case "sp_data_eo_rtm":
             case "sp_data_ceo_rtm": return 5;
-            case "sp_data_nodal_assign_eo": return 3;
             default: return -1;
         }
     }

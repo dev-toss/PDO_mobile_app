@@ -53,6 +53,7 @@ public class CitizenComplaintServlet extends HttpServlet {
     private static final String SESSION_ACCOUNT_ID = "citizenAccountId";
     private static final String SESSION_CSRF_TOKEN = "citizenCsrfToken";
     private static final byte[] DUMMY_PASSWORD_SALT = new byte[PASSWORD_SALT_BYTES];
+    private static final long MAX_PHOTO_BYTES = 200L * 1024L;
 
     private static final Map<String, String> ALLOWED_MEDIA_TYPES = new HashMap<String, String>();
 
@@ -172,8 +173,11 @@ public class CitizenComplaintServlet extends HttpServlet {
         if (taluka.isEmpty() || gramPanchayat.isEmpty() || category.isEmpty()) {
             return response(false, "Select Taluka, Gram Panchayat and category");
         }
-        if (description.isEmpty() || description.length() > 2000) {
-            return response(false, "Enter complaint details (up to 2000 characters)");
+        if (description.isEmpty()) {
+            return response(false, "Enter complaint details");
+        }
+        if (wordCount(description) > 300) {
+            return response(false, "Complaint description must not exceed 300 words.");
         }
 
         List<Part> attachmentParts = getAttachments(request);
@@ -246,6 +250,9 @@ public class CitizenComplaintServlet extends HttpServlet {
             String normalizedType = resolveMediaType(part);
             if (normalizedType == null) {
                 throw new IllegalArgumentException("Only image and audio attachments are supported");
+            }
+            if (normalizedType.startsWith("image/") && part.getSize() > MAX_PHOTO_BYTES) {
+                throw new IllegalArgumentException("Each photo must be 200 KB or smaller");
             }
             totalSize += part.getSize();
             attachments.add(part);
@@ -635,6 +642,11 @@ public class CitizenComplaintServlet extends HttpServlet {
             hex.append(String.format("%02x", b & 0xff));
         }
         return hex.toString();
+    }
+
+    private int wordCount(String value) {
+        String trimmed = value == null ? "" : value.trim();
+        return trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
     }
 
     private JSONObject readJson(HttpServletRequest request) throws IOException {

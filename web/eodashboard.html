@@ -6,6 +6,7 @@
         <title>KARNATAKA PDO CRM</title>
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <script src="mobile-table-cards.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
         <style>
@@ -144,6 +145,17 @@
                 flex-direction:column;
                 gap:4px;
                 min-width:150px;
+            }
+            .date-range-fields{
+                display:flex;
+                align-items:flex-end;
+                gap:14px;
+            }
+            .date-range-fields .field{min-width:150px;}
+            .search-field{min-width:230px;}
+            @media (max-width:640px){
+                .date-range-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;}
+                .date-range-fields .field,.search-field{min-width:0;width:100%;}
             }
             .field label{
                 font-size:.72rem;
@@ -666,21 +678,19 @@
             <div class="panel">
 
                 <div class="filters">
-                    <div class="field">
-                        <label>Start Date</label>
-                        <input type="date" id="fStartDate" />
+                    <div class="date-range-fields">
+                        <div class="field">
+                            <label>Start Date</label>
+                            <input type="date" id="fStartDate" />
+                        </div>
+                        <div class="field">
+                            <label>End Date</label>
+                            <input type="date" id="fEndDate" />
+                        </div>
                     </div>
-                    <div class="field">
-                        <label>End Date</label>
-                        <input type="date" id="fEndDate" />
-                    </div>
-                    <div class="field">
-                        <label>Mobile Number</label>
-                        <input type="text" id="fMobile" placeholder="Enter mobile number" />
-                    </div>
-                    <div class="field">
-                        <label>Ticket ID</label>
-                        <input type="text" id="fTicketId" placeholder="Enter ticket id" />
+                    <div class="field search-field">
+                        <label>Search</label>
+                        <input type="text" id="fSearch" placeholder="Mobile number or Ticket ID" />
                     </div>
                     <div class="field">
                         <label>Category</label>
@@ -871,8 +881,9 @@
 
                     var startDate = $("#fStartDate").val();
                     var endDate = $("#fEndDate").val();
-                    var mobile = $("#fMobile").val();
-                    var ticketId = $("#fTicketId").val();
+                    var search = $("#fSearch").val().trim();
+                    var mobile = /^\d{10}$/.test(search) ? search : "";
+                    var ticketId = mobile ? "" : search;
 
                     callProcedure("sp_data_eo_rtm", [startDate, endDate, mobile, ticketId, SOURCE, USERNAME, ""])
                             .done(function (resp) {
@@ -1119,8 +1130,7 @@
                 $("#btnClear").on("click", function () {
                     $("#fStartDate").val("");
                     $("#fEndDate").val("");
-                    $("#fMobile").val("");
-                    $("#fTicketId").val("");
+                    $("#fSearch").val("");
                     $("#fCategory").val("");
 
                     activeStage = "Assigned";

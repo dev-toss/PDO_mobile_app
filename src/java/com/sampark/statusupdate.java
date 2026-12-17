@@ -30,6 +30,7 @@ import org.json.JSONObject;
 public class statusupdate extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
+    private static final long MAX_PHOTO_BYTES = 200L * 1024L;
 
     private void setAccessControlHeaders(HttpServletResponse resp) {
         resp.setHeader("Access-Control-Allow-Origin", "*");
@@ -69,6 +70,9 @@ public class statusupdate extends HttpServlet {
         Part part = req.getPart(partName);
         if (part == null || part.getSize() == 0) {
             return "";
+        }
+        if (part.getSize() > MAX_PHOTO_BYTES) {
+            throw new IllegalArgumentException("Each photo must be 200 KB or smaller");
         }
 
         String submittedName = extractFileName(part);
@@ -176,19 +180,14 @@ public class statusupdate extends HttpServlet {
                 String expectedStatus = "Resolved_Reworked".equals(status)
                         ? "PDO_REWORK_PENDING" : "PDO_RESOLUTION_PENDING";
                 if (!expectedStatus.equals(priorStatus)
-                        || remarks.isEmpty() || req.getPart("afterImage") == null
-                        || req.getPart("afterImage").getSize() == 0
-                        || savedBeforePath(conn, ticketId, priorStatus).isEmpty()) {
+                        || remarks.isEmpty()) {
                     return new JSONObject().put("success", false).put("result",
-                            "Save a before photo first, then provide an after photo and remarks.");
+                            "Enter remarks before submitting the update.");
                 }
             }
 
             beforeImagePath = mobile ? "" : saveNamedImage(req, ticketId, "beforeImage", "before");
             afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
-            if (mobile && afterImagePath.isEmpty()) {
-                throw new IllegalArgumentException("After photo could not be saved");
-            }
 
             conn.setAutoCommit(false);
             String procedure = isCitizenTicket(conn, ticketId)
@@ -226,8 +225,10 @@ public class statusupdate extends HttpServlet {
             if (mobile && !"EO_REVIEW_PENDING".equals(newStatus)) {
                 throw new IllegalStateException("Mobile resolution did not reach EO review");
             }
-            TicketAudit.record(conn, ticketId, "AFTER_PHOTO_UPLOADED", username,
-                    priorStatus, priorStatus, "AFTER", afterImagePath);
+            if (!afterImagePath.isEmpty()) {
+                TicketAudit.record(conn, ticketId, "AFTER_PHOTO_UPLOADED", username,
+                        priorStatus, priorStatus, "AFTER", afterImagePath);
+            }
             TicketAudit.record(conn, ticketId, "PDO_RESOLUTION_SUBMITTED", username,
                     priorStatus, newStatus, null, null);
             conn.commit();
