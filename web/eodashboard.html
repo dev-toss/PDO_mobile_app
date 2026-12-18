@@ -1229,6 +1229,10 @@
                         items.push({label: "Before Image", path: row.pdo_before_image_path, icon: "\uD83D\uDCF7"});
                     if (row.pdo_after_image_path)
                         items.push({label: "After Image", path: row.pdo_after_image_path, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_before_image_path_2)
+                        items.push({label: "Before Image (Rework)", path: row.pdo_before_image_path_2, icon: "\uD83D\uDCF7"});
+                    if (row.pdo_after_image_path_2)
+                        items.push({label: "After Image (Rework)", path: row.pdo_after_image_path_2, icon: "\uD83D\uDCF7"});
 
                     if (!items.length) {
                         $wrap.append($("<span></span>").addClass("no-attachments").text("No attachments"));
@@ -1283,7 +1287,7 @@
                                 var canDecide = status === "EO_REVIEW_PENDING";
                                 var decided = isDecidedStatus(status);
 
-                                $("#approvedBadge").toggle(status === "Closed");
+                                $("#approvedBadge").toggle(status === "Closed" || status === "APPROVED_AND_CLOSED");
                                 $("#rejectedBadge").toggle(status === "Rejected by EO");
                                 $("#escalatedBadge").toggle(status === "Escalated to CEO");
                                 $("#decisionRow").toggle(canDecide && !decided);

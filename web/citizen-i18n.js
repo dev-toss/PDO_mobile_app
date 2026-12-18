@@ -1,4 +1,12 @@
 const citizenKannada = {
+  "Closed by PDO": "ಪಿಡಿಒ ದೂರು ಮುಕ್ತಾಯಗೊಳಿಸಿದ್ದಾರೆ",
+  "Returned by EO — PDO rework required": "ಇಒ ಹಿಂದಿರುಗಿಸಿದ್ದಾರೆ — ಪಿಡಿಒ ಮರುಕೆಲಸ ಅಗತ್ಯ",
+  "Reopened — PDO rework pending": "ಮತ್ತೆ ತೆರೆಯಲಾಗಿದೆ — ಪಿಡಿಒ ಮರುಕೆಲಸ ಬಾಕಿ",
+  "Rework submitted — EO review pending": "ಮರುಕೆಲಸ ಸಲ್ಲಿಸಲಾಗಿದೆ — ಇಒ ಪರಿಶೀಲನೆ ಬಾಕಿ",
+  "EO remarks: ": "ಇಒ ಟಿಪ್ಪಣಿ: ",
+  "Reopen": "ಮತ್ತೆ ತೆರೆಯಿರಿ",
+  "This complaint cannot be reopened.": "ಈ ದೂರನ್ನು ಮತ್ತೆ ತೆರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+  "Could not reopen the complaint.": "ದೂರನ್ನು ಮತ್ತೆ ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
   "Gramaphone Chitradurga · Citizen Services": "ಗ್ರಾಮಫೋನ್ ಚಿತ್ರದುರ್ಗ · ನಾಗರಿಕ ಸೇವೆಗಳು",
   "Citizen account": "ನಾಗರಿಕ ಖಾತೆ",
   "Use your mobile number and password to sign in or create an account. Phone ownership is not verified because SMS OTP is not enabled. Password recovery requires support.": "ಪ್ರವೇಶಿಸಲು ಅಥವಾ ಖಾತೆ ತೆರೆಯಲು ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ. ಎಸ್‌ಎಂಎಸ್ OTP ಸಕ್ರಿಯವಾಗಿಲ್ಲ; ಮೊಬೈಲ್ ಮಾಲೀಕತ್ವ ಪರಿಶೀಲನೆಯಾಗುವುದಿಲ್ಲ. ಪಾಸ್‌ವರ್ಡ್ ಮರುಪಡೆಯಲು ಸಹಾಯವನ್ನು ಸಂಪರ್ಕಿಸಿ.",

@@ -1235,7 +1235,7 @@
                         var passStage = true;
                         if (closedOnlyFilter) {
                             var stageVal = String(r["Ticket Stage"] || "");
-                            passStage = (stageVal === "Approved" || stageVal === "CEO Closed");
+                            passStage = (stageVal === "Approved" || stageVal === "CEO Closed" || stageVal === "CLOSED_BY_PDO");
                         } else if (activeStage) {
                             var stageVal2 = r["Ticket Stage"];
                             passStage = String(stageVal2 || "").toLowerCase() === activeStage.toLowerCase();
@@ -1258,7 +1258,7 @@
                 }
 
                 function computeStats() {
-                    var counts = {"PDO": 0, "EO": 0, "Escalated by EO": 0, "Approved": 0, "CEO Closed": 0};
+                    var counts = {"PDO": 0, "EO": 0, "Escalated by EO": 0, "Approved": 0, "CEO Closed": 0, "CLOSED_BY_PDO": 0};
                     var breach = 0;
 
                     allRows.forEach(function (r) {
@@ -1275,7 +1275,7 @@
                     $("#statPdo").text(counts["PDO"]);
                     $("#statEo").text(counts["EO"]);
                     $("#statRejected").text(counts["Escalated by EO"]);
-                    $("#statClosed").text(counts["Approved"] + counts["CEO Closed"]);
+                    $("#statClosed").text(counts["Approved"] + counts["CEO Closed"] + counts["CLOSED_BY_PDO"]);
                     $("#statClosedByCeo").text(counts["CEO Closed"]);
                     $("#statBreach").text(breach);
                 }

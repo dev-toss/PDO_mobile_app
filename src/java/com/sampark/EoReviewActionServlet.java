@@ -65,6 +65,18 @@ public class EoReviewActionServlet extends HttpServlet {
 
             conn = Config.getConnection();
             conn.setAutoCommit(false);
+            if (MobileComplaintWorkflow.applies(conn, ticketId)) {
+                if (!"EO".equals(OfficerAuthServlet.sessionRole(req))) {
+                    throw new IllegalStateException("Sign in as the assigned EO.");
+                }
+                boolean approve = "Approve".equals(decision);
+                if (!approve && (!"Reject".equals(decision) || remarks.isEmpty())) {
+                    throw new IllegalArgumentException("Enter remarks when returning a ticket to the PDO.");
+                }
+                String message = MobileComplaintWorkflow.review(conn, ticketId, username, remarks, approve);
+                conn.commit();
+                return json.put("success", true).put("result", message);
+            }
             String previousStatus = TicketAudit.status(conn, ticketId);
             CallableStatement stmt = conn.prepareCall("call sp_eo_review_action(?,?,?,?)");
 

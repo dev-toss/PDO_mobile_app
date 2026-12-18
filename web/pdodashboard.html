@@ -755,7 +755,7 @@
                     <div class="stat-value" id="statAccepted">0</div>
                 </div>
                 <div class="stat-card rejected" data-stage="Rejected by EO">
-                    <div class="stat-label"><span class="stat-icon">&#10060;</span>Rejected by EO</div>
+                    <div class="stat-label"><span class="stat-icon">&#10060;</span>Rework</div>
                     <div class="stat-value" id="statRejected">0</div>
                 </div>
                 <div class="stat-card breach" id="slaBreachCard">
@@ -1022,6 +1022,12 @@
                                         columns.forEach(function (colName, i) {
                                             obj[colName] = r[i];
                                         });
+                                        if (obj["Current Status "] === "Reopened by Citizen") {
+                                            obj["Ticket Stage"] = "Reopened by Citizen";
+                                        }
+                                        if (obj["Current Status "] === "Closed by PDO") {
+                                            obj["Ticket Stage"] = "Closed by PDO";
+                                        }
                                         return obj;
                                     });
                                 } else {
@@ -1048,6 +1054,7 @@
                         if (activeStage) {
                             var stageVal = r["Ticket Stage"];
                             passStage = String(stageVal || "").toLowerCase() === activeStage.toLowerCase();
+                            if (activeStage === "Rejected by EO" && stageVal === "Reopened by Citizen") passStage = true;
                         }
                         var passSla = true;
                         if (slaOnlyFilter) {
@@ -1072,7 +1079,7 @@
                 }
 
                 function computeStats() {
-                    var counts = {"Received": 0, "Accepted": 0, "Rejected by EO": 0};
+                    var counts = {"Received": 0, "Accepted": 0, "Rejected by EO": 0, "Reopened by Citizen": 0};
                     var breach = 0;
 
                     allRows.forEach(function (r) {
@@ -1087,7 +1094,7 @@
 
                     $("#statTotal").text(counts["Received"]);
                     $("#statAccepted").text(counts["Accepted"]);
-                    $("#statRejected").text(counts["Rejected by EO"]);
+                    $("#statRejected").text(counts["Rejected by EO"] + counts["Reopened by Citizen"]);
                     $("#statBreach").text(breach);
                 }
 
@@ -1404,6 +1411,7 @@
                 function loadTicketDetails(row) {
                     var ticketId = row.pdo_ticket_id || row[columns[1]];
                     var wasRejected = row["Ticket Stage"] === "Rejected by EO";
+                    var needsRework = wasRejected || row["Ticket Stage"] === "Reopened by Citizen";
 
                     setModalEditable(false);
 
@@ -1423,8 +1431,8 @@
                                     alreadyAccepted = !!(freshRow.pdo_accepted_date && String(freshRow.pdo_accepted_date).trim() !== "");
 
                                     var remarks = freshRow.pdo_pdo_remark;
-                                    alreadyUpdated = !!(remarks && String(remarks).trim() !== "") && !wasRejected;
-                                    $("#mRemarks").val(wasRejected ? "" : (freshRow.pdo_pdo_remark || ""));
+                                    alreadyUpdated = !!(remarks && String(remarks).trim() !== "") && !needsRework;
+                                    $("#mRemarks").val(needsRework ? "" : (freshRow.pdo_pdo_remark || ""));
 
                                     if (freshRow.pdo_caller_number) {
                                         $("#mCallerNumber").val(freshRow.pdo_caller_number);
@@ -1446,8 +1454,19 @@
                                 setModalEditable(alreadyAccepted && !alreadyUpdated);
                                 $.post(UPDATE_URL, {action: "state", ticketId: ticketId})
                                     .done(function (state) {
-                                        if (!state || !state.success) return;
+                                        if (String(currentTicketId) !== String(ticketId) || !state || !state.success) return;
                                         mobileEvidence = !!state.mobile;
+                                        if (mobileEvidence) {
+                                            var rework = state.status === "PDO_REWORK_PENDING";
+                                            var editable = rework || state.status === "PDO_RESOLUTION_PENDING";
+                                            var awaitingAcceptance = state.status === "PDO_ACCEPTANCE_PENDING";
+                                            $("#mStatusResolvedOpt").val(rework ? "Resolved_Reworked" : "Resolved")
+                                                .text(rework ? "Resolved (Reworked)" : "Resolved");
+                                            $("#btnAcceptModal").prop("disabled", !awaitingAcceptance).toggle(awaitingAcceptance);
+                                            $("#pendingAcceptBadge").toggle(awaitingAcceptance);
+                                            $("#lockedBadge").toggle(!editable && !awaitingAcceptance);
+                                            setModalEditable(editable);
+                                        }
                                         savedBeforePath = state.beforePath || "";
                                         $("#btnSaveBeforeModal").toggle(mobileEvidence);
                                         if (mobileEvidence && savedBeforePath) {
@@ -1471,7 +1490,7 @@
                     $("#mStatus").val("");
 
                     var wasRejectedForOption = row["Ticket Stage"] === "Rejected by EO";
-                    if (wasRejectedForOption) {
+                    if (wasRejectedForOption || row["Ticket Stage"] === "Reopened by Citizen") {
                         $("#mStatusResolvedOpt").val("Resolved_Reworked").text("Resolved (Reworked)");
                     } else {
                         $("#mStatusResolvedOpt").val("Resolved").text("Resolved");

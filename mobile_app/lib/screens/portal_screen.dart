@@ -77,45 +77,55 @@ const _photoControls = r'''
   }
   audio.before(voiceBox);
   audio.form.addEventListener('reset', () => {
+    photos.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
     photos.replaceChildren();
-    voicePreview.replaceChildren();
+    clearVoice();
   });
   const voiceButton = document.createElement('button');
   voiceButton.type = 'button';
-  voiceButton.textContent = 'Record voice note / ಧ್ವನಿ ಟಿಪ್ಪಣಿ';
+  voiceButton.textContent = label('Record voice note', 'ಧ್ವನಿ ಟಿಪ್ಪಣಿ ದಾಖಲಿಸಿ');
   voiceButton.style.cssText = button.style.cssText;
   voiceButton.id = 'gram-voice-button';
   const voicePreview = document.createElement('div');
   voicePreview.id = 'gram-voice-preview';
   Object.assign(voicePreview.style, { marginTop: '8px' });
   voiceBox.append(voiceButton, voicePreview);
+  function clearVoice() {
+    const player = voicePreview.querySelector('audio');
+    if (player) {
+      player.pause();
+      URL.revokeObjectURL(player.src);
+    }
+    voicePreview.replaceChildren();
+  }
+  function atLimit() {
+    if (photos.querySelectorAll('img').length + voicePreview.querySelectorAll('audio').length < 4) return false;
+    alert(label('Up to four attachments per complaint.', 'ಪ್ರತಿ ದೂರಿಗೆ ಗರಿಷ್ಠ ನಾಲ್ಕು ಲಗತ್ತುಗಳನ್ನು ಸೇರಿಸಬಹುದು.'));
+    return true;
+  }
   voiceButton.onclick = () => {
     if (voicePreview.querySelector('audio')) {
-      alert('Only one voice note is allowed per complaint.');
+      alert(label('Only one voice note is allowed per complaint.', 'ಪ್ರತಿ ದೂರಿಗೆ ಒಂದೇ ಧ್ವನಿ ಟಿಪ್ಪಣಿ ಸೇರಿಸಬಹುದು.'));
       return;
     }
+    if (atLimit()) return;
     const field = document.createElement('input');
     field.type = 'file';
     field.name = 'attachments';
     field.accept = 'application/x-gramaphone-voice';
     field.hidden = true;
-    audio.before(field);
+    voicePreview.append(field);
     field.oncancel = () => field.remove();
     field.onchange = () => {
       if (!field.files.length) { field.remove(); return; }
-      voicePreview.replaceChildren();
       const player = document.createElement('audio');
       player.controls = true;
       player.src = URL.createObjectURL(field.files[0]);
       player.style.width = '100%';
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.textContent = 'Delete recording / ಧ್ವನಿ ಅಳಿಸಿ';
-      remove.onclick = () => {
-        URL.revokeObjectURL(player.src);
-        field.remove();
-        voicePreview.replaceChildren();
-      };
+      remove.textContent = label('Delete recording', 'ಧ್ವನಿ ಅಳಿಸಿ');
+      remove.onclick = clearVoice;
       voicePreview.append(player, remove);
     };
     field.click();
@@ -125,19 +135,8 @@ const _photoControls = r'''
   if (before && before.labels[0]) before.labels[0].textContent = label('Take before photo', '\u0cae\u0ccb\u0ca6\u0cb2\u0cc1 \u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf');
   if (after && after.labels[0]) after.labels[0].textContent = label('Take after photo', '\u0ca8\u0c82\u0ca4\u0cb0 \u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf');
   button.textContent = label('Take/upload photo', '\u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf/\u0c85\u0caa\u0ccd\u0cb2\u0ccb\u0ca1\u0ccd \u0cae\u0cbe\u0ca1\u0cbf');
-  voiceButton.textContent = label('Record voice note', '\u0ca7\u0ccd\u0cb5\u0ca8\u0cbf \u0c9f\u0cbf\u0caa\u0ccd\u0caa\u0ca3\u0cbf');
-  new MutationObserver(() => {
-    voicePreview.querySelectorAll('button').forEach((item) => {
-      if (item !== voiceButton) item.textContent = label('Delete recording', '\u0ca7\u0ccd\u0cb5\u0ca8\u0cbf\u0caf\u0ca8\u0ccd\u0ca8\u0cc1 \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf');
-    });
-    photos.querySelectorAll('button').forEach((item) => {
-      item.textContent = label('Remove', '\u0ca4\u0cc6\u0c97\u0cc6\u0ca6\u0cc1\u0cb9\u0cbe\u0c95\u0cbf');
-    });
-  }).observe(voicePreview, {childList: true, subtree: true});
   button.onclick = () => {
-    if (photos.querySelectorAll('input').length + audio.files.length >= 4) {
-      alert('Up to four attachments per complaint.'); return;
-    }
+    if (atLimit()) return;
     const field = document.createElement('input');
     field.type = 'file';
     field.name = 'attachments';
@@ -156,8 +155,8 @@ const _photoControls = r'''
           'margin-bottom:8px;border-radius:6px';
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.textContent = 'Remove / ತೆಗೆದುಹಾಕಿ';
-      remove.onclick = () => row.remove();
+      remove.textContent = label('Remove', 'ತೆಗೆದುಹಾಕಿ');
+      remove.onclick = () => { URL.revokeObjectURL(preview.src); row.remove(); };
       row.append(preview, document.createTextNode(field.files[0].name + ' '), remove);
     };
     field.click();

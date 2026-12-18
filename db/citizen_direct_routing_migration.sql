@@ -13,24 +13,24 @@ CREATE TABLE IF NOT EXISTS pdo_citizen_routing_reference (
 DELIMITER ;;
 DROP PROCEDURE IF EXISTS sp_citizen_mobile_complaint_create_for_account;;
 CREATE PROCEDURE sp_citizen_mobile_complaint_create_for_account(
-    IN p_caller_number VARCHAR(20),
-    IN p_caller_name VARCHAR(200),
-    IN p_taluka VARCHAR(1000),
-    IN p_gram_panchayat VARCHAR(1000),
-    IN p_category VARCHAR(200),
-    IN p_complaint_remarks TEXT,
-    IN p_token_hash CHAR(64),
+    IN p_caller_number VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    IN p_caller_name VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    IN p_taluka VARCHAR(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    IN p_gram_panchayat VARCHAR(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    IN p_category VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    IN p_complaint_remarks TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    IN p_token_hash CHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
     IN p_citizen_account_id BIGINT UNSIGNED
 )
 BEGIN
-    DECLARE v_ticket_id VARCHAR(20);
+    DECLARE v_ticket_id VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     DECLARE v_ticket_series INT;
-    DECLARE v_pdo_name VARCHAR(1000);
-    DECLARE v_pdo_number VARCHAR(45);
-    DECLARE v_eo_number VARCHAR(45);
-    DECLARE v_eo_name VARCHAR(1000);
-    DECLARE v_nodal_name VARCHAR(1000);
-    DECLARE v_nodal_number VARCHAR(45);
+    DECLARE v_pdo_name VARCHAR(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_pdo_number VARCHAR(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_eo_number VARCHAR(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_eo_name VARCHAR(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_nodal_name VARCHAR(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_nodal_number VARCHAR(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     DECLARE v_mapping_count INT DEFAULT 0;
     DECLARE v_category_count INT DEFAULT 0;
     DECLARE v_account_count INT DEFAULT 0;
@@ -68,7 +68,7 @@ BEGIN
       INTO v_category_count
       FROM general_setting
      WHERE gn_type = 'CATEGORY'
-       AND gn_text = p_category;
+       AND CONVERT(gn_text USING utf8mb4) COLLATE utf8mb4_unicode_ci = p_category;
 
     IF v_category_count = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid complaint category';

@@ -417,7 +417,7 @@ public class CitizenComplaintServlet extends HttpServlet {
 
         String sql = "SELECT pdo_ticket_id, issue_category, pdo_taluka, "
                 + "pdo_gram_panchayat, pdo_complaint_remarks, pdo_creation_date, "
-                + "pdo_current_status, pdo_complaint_status, pdo_pdo_assigned "
+                + "pdo_current_status, pdo_complaint_status, pdo_pdo_assigned, pdo_eo_remarks "
                 + "FROM pdo_crm_data WHERE pdo_citizen_account_id = ? "
                 + "AND pdo_submission_source = 'CITIZEN' "
                 + "ORDER BY pdo_creation_date DESC LIMIT 50";
@@ -453,6 +453,24 @@ public class CitizenComplaintServlet extends HttpServlet {
 
         if ("signup".equals(action)) {
             return signUp(request, body);
+        }
+        if ("reopen".equals(action)) {
+            CitizenAccount account = getAuthenticatedAccount(session);
+            if (account == null) return response(false, "Sign in to reopen your complaint.");
+            try (Connection conn = Config.getConnection()) {
+                if (conn == null) throw new IllegalStateException("Database connection unavailable");
+                conn.setAutoCommit(false);
+                try {
+                    boolean reopened = MobileComplaintWorkflow.reopen(conn,
+                            body.optString("ticketId", "").trim(), account.id, account.phone);
+                    conn.commit();
+                    return reopened ? response(true, "Complaint reopened.")
+                            : response(false, "This complaint cannot be reopened.");
+                } catch (Exception error) {
+                    conn.rollback();
+                    throw error;
+                }
+            }
         }
         if ("login".equals(action)) {
             return logIn(request, body);

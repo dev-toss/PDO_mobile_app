@@ -177,23 +177,34 @@ public class statusupdate extends HttpServlet {
             boolean mobile = isCitizenTicket(conn, ticketId);
             String priorStatus = currentStatus(conn, ticketId);
             if (mobile) {
-                String expectedStatus = "Resolved_Reworked".equals(status)
-                        ? "PDO_REWORK_PENDING" : "PDO_RESOLUTION_PENDING";
-                if (!expectedStatus.equals(priorStatus)
-                        || remarks.isEmpty()) {
-                    return new JSONObject().put("success", false).put("result",
-                            "Enter remarks before submitting the update.");
+                boolean rework = "Resolved_Reworked".equals(status);
+                if (!"PDO".equals(OfficerAuthServlet.sessionRole(req))) {
+                    throw new IllegalStateException("Sign in as the assigned PDO.");
                 }
+                String expectedStatus = rework ? MobileComplaintWorkflow.REWORK : "PDO_RESOLUTION_PENDING";
+                if (!expectedStatus.equals(priorStatus) || (!rework && !"Resolved".equals(status))) {
+                    throw new IllegalStateException("This ticket is not awaiting that update.");
+                }
+                if (remarks.isEmpty()) throw new IllegalArgumentException("Enter remarks before submitting the update.");
+                afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
+                conn.setAutoCommit(false);
+                String next = MobileComplaintWorkflow.complete(conn, ticketId, username, remarks, afterImagePath, rework);
+                if (!afterImagePath.isEmpty()) {
+                    TicketAudit.record(conn, ticketId, "AFTER_PHOTO_UPLOADED", username,
+                            priorStatus, priorStatus, "AFTER", afterImagePath);
+                }
+                TicketAudit.record(conn, ticketId, rework ? "PDO_REWORK_SUBMITTED" : "PDO_CLOSED",
+                        username, priorStatus, next, null, null);
+                conn.commit();
+                return new JSONObject().put("success", true).put("result", ticketId);
             }
 
-            beforeImagePath = mobile ? "" : saveNamedImage(req, ticketId, "beforeImage", "before");
+            beforeImagePath = saveNamedImage(req, ticketId, "beforeImage", "before");
             afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
 
             conn.setAutoCommit(false);
-            String procedure = isCitizenTicket(conn, ticketId)
-                    ? "sp_pdo_mobile_data_update" : "sp_pdo_data_update";
             CallableStatement stmt = conn.prepareCall(
-                    "call " + procedure + "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+                    "call sp_pdo_data_update(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 
             stmt.setString(1, ticketId);
             stmt.setString(2, callerNumber);
@@ -222,9 +233,6 @@ public class statusupdate extends HttpServlet {
             stmt.close();
 
             String newStatus = TicketAudit.status(conn, ticketId);
-            if (mobile && !"EO_REVIEW_PENDING".equals(newStatus)) {
-                throw new IllegalStateException("Mobile resolution did not reach EO review");
-            }
             if (!afterImagePath.isEmpty()) {
                 TicketAudit.record(conn, ticketId, "AFTER_PHOTO_UPLOADED", username,
                         priorStatus, priorStatus, "AFTER", afterImagePath);
@@ -340,13 +348,7 @@ public class statusupdate extends HttpServlet {
     }
 
     private boolean isCitizenTicket(Connection conn, String ticketId) throws Exception {
-        try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT 1 FROM pdo_citizen_routing_reference WHERE ticket_id = ? AND recipient_role = 'EO'")) {
-            stmt.setString(1, ticketId);
-            try (ResultSet rows = stmt.executeQuery()) {
-                return rows.next();
-            }
-        }
+        return MobileComplaintWorkflow.applies(conn, ticketId);
     }
 
     @Override

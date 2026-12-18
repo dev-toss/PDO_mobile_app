@@ -5,6 +5,7 @@
 /dist/
 /target/
 /nbproject/private/
+/Downloads
 
 # Do not ignore application source directories such as src/ or web/.
 

@@ -178,6 +178,7 @@
                     NODAL_OFFICER_VERIFICATION_PENDING: t("Work submitted — awaiting verification"),
                     EO_REVIEW_PENDING: t("Under Executive Officer review"),
                     PDO_REWORK_PENDING: t("Rework in progress"),
+                    CLOSED_BY_PDO: t("Closed by PDO"),
                     CEO_REVIEW_PENDING: t("Under CEO review"),
                     CEO_ACTION_TAKEN: t("Closed by CEO"),
                     APPROVED_AND_CLOSED: t("Approved and closed")
@@ -188,6 +189,14 @@
                 }
 
                 function complaintStatus(item) {
+                    if (item.pdo_current_status === "PDO_REWORK_PENDING") {
+                        return t(item.pdo_complaint_status === "Rejected by EO"
+                            ? "Returned by EO — PDO rework required" : "Reopened — PDO rework pending");
+                    }
+                    if (item.pdo_current_status === "EO_REVIEW_PENDING"
+                            && item.pdo_complaint_status === "Resolved_Reworked") {
+                        return t("Rework submitted — EO review pending");
+                    }
                     return statusLabels[item.pdo_current_status]
                         || item.pdo_complaint_status
                         || item.pdo_current_status
@@ -248,6 +257,30 @@
                             $item.append($("<div></div>").text(t("Submitted: ") + (item.pdo_creation_date || "")));
                             if (item.pdo_complaint_remarks) {
                                 $item.append($("<p></p>").text(item.pdo_complaint_remarks));
+                            }
+                            if (item.pdo_current_status === "PDO_REWORK_PENDING"
+                                    && item.pdo_complaint_status === "Rejected by EO" && item.pdo_eo_remarks) {
+                                $item.append($("<p></p>").text(t("EO remarks: ") + item.pdo_eo_remarks));
+                            }
+                            if (item.pdo_current_status === "CLOSED_BY_PDO") {
+                                $item.append($("<button type='button'></button>").text(t("Reopen"))
+                                    .on("click", function () {
+                                        var $button = $(this).prop("disabled", true);
+                                        $.ajax({
+                                            url: "citizen", type: "POST", contentType: "application/json",
+                                            data: JSON.stringify({action: "reopen", ticketId: item.pdo_ticket_id, csrfToken: csrfToken})
+                                        }).done(function (result) {
+                                            if (result && result.success) {
+                                                loadHistory();
+                                            } else {
+                                                showNotice($("#historyNotice"), "error", t("This complaint cannot be reopened."));
+                                            }
+                                        }).fail(function () {
+                                            showNotice($("#historyNotice"), "error", t("Could not reopen the complaint."));
+                                        }).always(function () {
+                                            $button.prop("disabled", false);
+                                        });
+                                    }));
                             }
                             $("#historyList").append($item);
                         });
