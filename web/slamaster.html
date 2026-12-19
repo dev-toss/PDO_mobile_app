@@ -365,11 +365,6 @@
 
 
                 var SLA_META = {
-                    "PDO_ASSIGN_PENDING": {
-                        title: "Assign PDO",
-                        role: "Nodal Officer",
-                        desc: "Time given to the Nodal Officer to assign a PDO to a newly raised ticket."
-                    },
                     "PDO_ACCEPTANCE_PENDING": {
                         title: "Accept Ticket",
                         role: "PDO Officer",
@@ -379,11 +374,6 @@
                         title: "Resolve Ticket",
                         role: "PDO Officer",
                         desc: "Time given to the PDO to complete and update the work on an accepted ticket."
-                    },
-                    "NODAL_OFFICER_VERIFICATION_PENDING": {
-                        title: "Assign EO",
-                        role: "Nodal Officer",
-                        desc: "Time given to the Nodal Officer to verify the PDO's work and assign an EO for review."
                     },
                     "EO_REVIEW_PENDING": {
                         title: "EO Review",
@@ -398,10 +388,8 @@
                 };
 
                 var ORDER = [
-                    "PDO_ASSIGN_PENDING",
                     "PDO_ACCEPTANCE_PENDING",
                     "PDO_RESOLUTION_PENDING",
-                    "NODAL_OFFICER_VERIFICATION_PENDING",
                     "EO_REVIEW_PENDING",
                     "CEO_REVIEW_PENDING"
                 ];

@@ -115,6 +115,21 @@ public class VillageMasterServlet extends HttpServlet {
             return json;
         }
 
+        boolean previousAutoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        try {
+        String oldPdoNo = "";
+        String oldEoNo = "";
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT pdo_pdo_no1, pdo_eo_no1 FROM pdo_village_data_new WHERE pdo_gram_panchayat_code = ?")) {
+            stmt.setString(1, gpCode);
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (rows.next()) {
+                    oldPdoNo = rows.getString("pdo_pdo_no1");
+                    oldEoNo = rows.getString("pdo_eo_no1");
+                }
+            }
+        }
         // 1) snapshot current row into history, BEFORE overwriting it
         String historySql
                 = "INSERT INTO pdo_village_data_history ("
@@ -133,6 +148,7 @@ public class VillageMasterServlet extends HttpServlet {
         histStmt.close();
 
         if (histRows == 0) {
+            conn.rollback();
             JSONObject json = new JSONObject();
             json.put("success", false);
             json.put("result", "Gram Panchayat code not found");
@@ -158,10 +174,74 @@ public class VillageMasterServlet extends HttpServlet {
         updStmt.executeUpdate();
         updStmt.close();
 
+        // Keep the central login accounts synchronized with village assignments.
+        syncOfficerAccount(conn, oldPdoNo, pdoName, pdoNo, 36, "PDO");
+        syncOfficerAccount(conn, oldEoNo, eoName, eoNo, 37, "EO");
+        conn.commit();
+
         JSONObject json = new JSONObject();
         json.put("success", true);
         json.put("result", "Updated successfully");
         return json;
+        } catch (Exception error) {
+            conn.rollback();
+            throw error;
+        } finally {
+            conn.setAutoCommit(previousAutoCommit);
+        }
+    }
+
+    private void syncOfficerAccount(Connection conn, String oldMobile, String name, String mobile,
+            int roleCode, String roleName) throws Exception {
+        if (mobile == null || !mobile.matches("[0-9]{10}") || name == null || name.trim().isEmpty()) {
+            return;
+        }
+
+        String findSql = "SELECT id FROM officer_account_master "
+                + "WHERE role_code = ? AND mobile_number = ?";
+        long accountId = 0;
+        try (PreparedStatement stmt = conn.prepareStatement(findSql)) {
+            stmt.setInt(1, roleCode);
+            stmt.setString(2, oldMobile == null ? "" : oldMobile);
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (rows.next()) {
+                    accountId = rows.getLong("id");
+                }
+            }
+        }
+
+        if (accountId == 0) {
+            try (PreparedStatement stmt = conn.prepareStatement(findSql)) {
+                stmt.setInt(1, roleCode);
+                stmt.setString(2, mobile);
+                try (ResultSet rows = stmt.executeQuery()) {
+                    if (rows.next()) accountId = rows.getLong("id");
+                }
+            }
+        }
+
+        if (accountId > 0) {
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "UPDATE officer_account_master SET mobile_number=?, officer_name=?, updated_at=NOW() WHERE id=?")) {
+                stmt.setString(1, mobile);
+                stmt.setString(2, name.trim());
+                stmt.setLong(3, accountId);
+                stmt.executeUpdate();
+            }
+            return;
+        }
+
+        String insertSql = "INSERT INTO officer_account_master "
+                + "(mobile_number, officer_name, role_code, role_name, password_ciphertext, status) "
+                + "VALUES (?,?,?,?,?,'A')";
+        try (PreparedStatement stmt = conn.prepareStatement(insertSql)) {
+            stmt.setString(1, mobile);
+            stmt.setString(2, name.trim());
+            stmt.setInt(3, roleCode);
+            stmt.setString(4, roleName);
+            stmt.setString(5, OfficerCrypto.encrypt("Test@123"));
+            stmt.executeUpdate();
+        }
     }
 
     @Override

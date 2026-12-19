@@ -191,9 +191,9 @@ public class CitizenComplaintServlet extends HttpServlet {
             if (conn == null) {
                 throw new IllegalStateException("Database connection unavailable");
             }
-            String procedure = isMobileCitizenRequest(request)
-                    ? "sp_citizen_mobile_complaint_create_for_account"
-                    : "sp_citizen_complaint_create_for_account";
+            // All new complaints use direct PDO/EO routing. The legacy browser
+            // procedure required an intermediate Nodal assignment.
+            String procedure = "sp_citizen_mobile_complaint_create_for_account";
             try (CallableStatement stmt = conn.prepareCall(
                     "{call " + procedure + "(?,?,?,?,?,?,?,?)}")) {
                 stmt.setString(1, phone);

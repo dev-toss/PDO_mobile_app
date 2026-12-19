@@ -22,8 +22,14 @@ public class SlaMasterServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    // Only these status ids carry an actual SLA (others have NULL days in DB)
-    private static final int[] SLA_STATUS_IDS = {1, 2, 3, 4, 5, 7};
+    // PDO, EO and CEO workflow stages only. Nodal assignment/verification
+    // stages are intentionally not configurable in SLA Master.
+    private static final String[] SLA_STATUS_NAMES = {
+        "PDO_ACCEPTANCE_PENDING",
+        "PDO_RESOLUTION_PENDING",
+        "EO_REVIEW_PENDING",
+        "CEO_REVIEW_PENDING"
+    };
 
     private void setAccessControlHeaders(HttpServletResponse resp) {
         resp.setHeader("Access-Control-Allow-Origin", "*");
@@ -68,17 +74,19 @@ public class SlaMasterServlet extends HttpServlet {
     }
 
     private JSONObject handleList(Connection conn) throws Exception {
-        StringBuilder idList = new StringBuilder();
-        for (int i = 0; i < SLA_STATUS_IDS.length; i++) {
+        StringBuilder statusList = new StringBuilder();
+        for (int i = 0; i < SLA_STATUS_NAMES.length; i++) {
             if (i > 0) {
-                idList.append(",");
+                statusList.append(",");
             }
-            idList.append(SLA_STATUS_IDS[i]);
+            statusList.append("'").append(SLA_STATUS_NAMES[i]).append("'");
         }
 
         String sql
                 = "SELECT id AS `Id`, status AS `Status`, days AS `Days` "
-                + "FROM pdo_status WHERE id IN (" + idList + ") ORDER BY id";
+                + "FROM pdo_status WHERE status IN (" + statusList + ") "
+                + "ORDER BY FIELD(status, 'PDO_ACCEPTANCE_PENDING', "
+                + "'PDO_RESOLUTION_PENDING', 'EO_REVIEW_PENDING', 'CEO_REVIEW_PENDING')";
 
         JSONObject json = new JSONObject();
         json.put("success", true);

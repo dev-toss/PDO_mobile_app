@@ -8,6 +8,7 @@
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
         <style>
+            .nodal-field { display: none !important; }
             :root{
                 --primary:#e38b8bff;
                 --secondary:#1867ef;
@@ -316,7 +317,7 @@
     <body>
 
         <div class="page-wrap">
-            <h1 class="page-title"> User Master</h1>
+            <h1 class="page-title">Village Mapping</h1>
 
             <div class="panel">
 
@@ -326,7 +327,7 @@
                         <select id="fTaluka"><option value="">Select</option></select>
                     </div>
 
-                    <div class="field">
+                    <div class="field nodal-field">
                         <label>Nodal Officer</label>
                         <select id="fNodal"><option value="">Select</option></select>
                     </div>
@@ -394,8 +395,8 @@
                         </div>
                     </div>
 
-                    <div class="section-label">Nodal Officer</div>
-                    <div class="modal-row">
+                    <div class="section-label nodal-field">Nodal Officer</div>
+                    <div class="modal-row nodal-field">
                         <div class="field">
                             <label>Name</label>
                             <input type="text" id="eNodalOfficer" placeholder="Nodal Officer name" />
@@ -601,17 +602,15 @@
                 function applyFilter() {
                     var talukaF = $("#fTaluka").val();
                     var gpF = $("#fGP").val();
-                    var nodalF = $("#fNodal").val();
                     var eoF = $("#fEO").val();
                     var pdoF = $("#fPDO").val();
 
                     rows = allRows.filter(function (r) {
                         var okTaluka = !talukaF || r["Taluka"] === talukaF;
                         var okGp = !gpF || r["Gram Panchayat"] === gpF;
-                        var okNodal = !nodalF || r["Nodal Officer"] === nodalF;
                         var okEo = !eoF || r["EO Officer"] === eoF;
                         var okPdo = !pdoF || r["PDO Officer"] === pdoF;
-                        return okTaluka && okGp && okNodal && okEo && okPdo;
+                        return okTaluka && okGp && okEo && okPdo;
                     });
                     page = 1;
                     renderTable();
@@ -631,7 +630,7 @@
                     $("#emptyState").hide();
 
                     var visibleColumns = columns.filter(function (c) {
-                        return c !== "GP Code";
+                        return c !== "GP Code" && c !== "Nodal Officer" && c !== "Nodal No";
                     });
 
                     visibleColumns.forEach(function (c) {
@@ -709,8 +708,6 @@
                     currentGpCode = row["GP Code"];
                     $("#eTaluka").val(row["Taluka"] || "");
                     $("#eGP").val(row["Gram Panchayat"] || "");
-                    $("#eNodalOfficer").val(row["Nodal Officer"] || "");
-                    $("#eNodalNo").val(row["Nodal No"] || "");
                     $("#ePdoOfficer").val(row["PDO Officer"] || "");
                     $("#ePdoNo").val(row["PDO No"] || "");
                     $("#eEoOfficer").val(row["EO Officer"] || "");
@@ -738,8 +735,6 @@
                     callApi({
                         action: "update",
                         gpCode: currentGpCode,
-                        nodalOfficer: $("#eNodalOfficer").val(),
-                        nodalNo: $("#eNodalNo").val(),
                         pdoOfficer: $("#ePdoOfficer").val(),
                         pdoNo: $("#ePdoNo").val(),
                         eoOfficer: $("#eEoOfficer").val(),

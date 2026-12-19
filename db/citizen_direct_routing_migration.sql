@@ -1,7 +1,7 @@
 -- Apply after citizen_accounts_migration.sql and pdo_evidence_audit_migration.sql.
 -- Existing tickets are not rerouted.
 -- This procedure is used only by the Android citizen app.
-USE KARNATAKA_PDO;
+USE KARNATAKA_PDO_MOBILE;
 -- EO references are jurisdiction-specific. CEO oversight is system-wide.
 CREATE TABLE IF NOT EXISTS pdo_citizen_routing_reference (
     ticket_id VARCHAR(20) NOT NULL,

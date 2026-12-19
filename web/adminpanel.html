@@ -13,29 +13,46 @@
         margin: 0;
         background: #faf6eb;
         color: #301737;
+        height: 100vh;
+        overflow: hidden;
       }
 
       .admin-shell {
         display: flex;
-        min-height: 100vh;
+        height: 100vh;
+        min-height: 0;
       }
 
       .sidebar {
+        position: relative;
         width: 240px;
         background: #431447;
         color: #fff;
         padding: 16px 10px;
         transition: width 0.2s;
         flex-shrink: 0;
+        overflow: hidden;
       }
 
       .sidebar.collapsed {
-        width: 64px;
+        width: 45px;
+      }
+
+      .sidebar.collapsed h2 {
+        display: none;
+      }
+
+      .sidebar.collapsed .toggle {
+        width: 100%;
+        margin-left: 5px;
       }
 
       .sidebar h2 {
         font-size: 1.1rem;
-        margin: 8px 10px 20px;
+        position: absolute;
+        top: 27px;
+        left: 10px;
+        margin: 0;
         white-space: nowrap;
         overflow: hidden;
       }
@@ -67,17 +84,21 @@
 
       .sidebar .toggle {
         justify-content: center;
+        width: auto;
         margin-bottom: 10px;
       }
 
       .admin-main {
         flex: 1;
         min-width: 0;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
       }
 
       .wrap {
         max-width: 1200px;
-        margin: 24px auto;
+        margin: 0 auto;
         padding: 16px;
       }
 
@@ -91,6 +112,7 @@
 
       h1 {
         color: #431447;
+        margin-top: 0;
       }
 
       .grid {
@@ -401,7 +423,8 @@
       .admin-body {
         display: flex;
         flex: 1;
-        min-height: calc(100vh - 72px);
+        min-height: 0;
+        overflow: hidden;
       }
 
       .admin-topbar {
@@ -410,7 +433,7 @@
       }
 
       .admin-body .sidebar {
-        min-height: calc(100vh - 72px);
+        height: 100%;
       }
     </style>
   </head>
@@ -427,8 +450,8 @@
         <aside class="sidebar" id="sidebar">
           <button class="toggle" id="sidebarToggle">☰</button>
           <h2>Mobile Admin</h2>
-          <a class="active" href="admin.html"
-            ><span>👥</span><span>User Master</span></a
+          <a class="active" href="adminpanel.html"
+            ><span></span><span>User Master</span></a
           >
           <a href="slamaster.html"><span>⏱</span><span>SLA Master</span></a>
           <a href="villagemaster.html"
@@ -446,38 +469,6 @@
           <div class="wrap">
             <div id="userMasterContent">
               <h1>Officer Account Master</h1>
-              <p class="muted">
-                Manage PDO, EO, and CEO accounts. Citizen accounts and complaint
-                data are not changed here.
-              </p>
-              <section class="panel">
-                <div class="grid">
-                  <div class="field">
-                    <label>Officer name</label><input id="officerName" />
-                  </div>
-                  <div class="field">
-                    <label>Mobile/login number</label
-                    ><input
-                      id="mobileNumber"
-                      inputmode="numeric"
-                      maxlength="10"
-                    />
-                  </div>
-                  <div class="field">
-                    <label>Role</label
-                    ><select id="roleName">
-                      <option>PDO</option>
-                      <option>EO</option>
-                      <option>CEO</option>
-                    </select>
-                  </div>
-                  <div class="actions">
-                    <button class="btn primary" id="save">Create / Save</button
-                    ><button class="btn" id="refresh">Refresh</button>
-                  </div>
-                </div>
-                <div id="notice" class="notice"></div>
-              </section>
               <section class="panel">
                 <div class="list-header">
                   <h2>Officer Accounts</h2>
@@ -510,9 +501,10 @@
                         <option value="pending">Pending</option>
                       </select>
                     </div>
-                    <button class="btn" id="refreshList">Refresh</button>
+                    <button class="btn" id="refreshList">Reset</button>
                   </div>
                 </div>
+                <div id="notice" class="notice"></div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -673,21 +665,16 @@
             })
             .catch((e) => show(e.message, "error"));
         }
-        document.getElementById("save").onclick = () =>
-          request("POST", {
-            action: "save",
-            officerName: document.getElementById("officerName").value,
-            mobileNumber: document.getElementById("mobileNumber").value,
-            roleName: document.getElementById("roleName").value,
-          })
-            .then((data) => {
-              if (!data.success) throw new Error(data.message);
-              show("Account saved with default password Test@123", "success");
-              load();
-            })
-            .catch((e) => show(e.message, "error"));
-        document.getElementById("refresh").onclick = load;
-        document.getElementById("refreshList").onclick = load;
+        function resetAndLoad() {
+          document.getElementById("search").value = "";
+          document.getElementById("roleFilter").value = "";
+          document.getElementById("statusFilter").value = "";
+          document.getElementById("resetFilter").value = "";
+          notice.className = "notice";
+          notice.textContent = "";
+          load();
+        }
+        document.getElementById("refreshList").onclick = resetAndLoad;
         document.getElementById("sidebarToggle").onclick = () =>
           document.getElementById("sidebar").classList.toggle("collapsed");
         ["roleFilter", "statusFilter", "resetFilter"].forEach(
