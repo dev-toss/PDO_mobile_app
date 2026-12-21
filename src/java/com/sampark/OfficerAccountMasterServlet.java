@@ -150,9 +150,7 @@ public class OfficerAccountMasterServlet extends HttpServlet {
         String password = body.optString("password", "");
         String status = "D".equalsIgnoreCase(body.optString("status", "")) ? "D" : "A";
         int roleCode = roleCode(role);
-        if (id <= 0 || !mobile.matches("[0-9]{10}") || name.isEmpty() || roleCode == 0 || password.isEmpty()) {
-            throw new IllegalArgumentException("All officer details and password are required");
-        }
+        validateOfficer(id, mobile, name, roleCode, password);
         try (Connection connection = Config.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "UPDATE officer_account_master SET mobile_number=?, officer_name=?, role_code=?, role_name=?, "
@@ -165,6 +163,21 @@ public class OfficerAccountMasterServlet extends HttpServlet {
             statement.setString(6, status);
             statement.setLong(7, id);
             if (statement.executeUpdate() != 1) throw new IllegalArgumentException("Officer account not found");
+        }
+    }
+
+    private void validateOfficer(long id, String mobile, String name, int roleCode,
+            String password) {
+        if (id <= 0) throw new IllegalArgumentException("Invalid officer account");
+        if (!mobile.matches("[0-9]{10}")) {
+            throw new IllegalArgumentException("Mobile number must contain exactly 10 digits");
+        }
+        if (name.isEmpty() || name.length() > 200) {
+            throw new IllegalArgumentException("Officer name is required and must be at most 200 characters");
+        }
+        if (roleCode == 0) throw new IllegalArgumentException("Invalid officer role");
+        if (password.isEmpty() || password.length() > 200) {
+            throw new IllegalArgumentException("Password is required and must be at most 200 characters");
         }
     }
 
