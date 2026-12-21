@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Officer Account Master</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <style>
       body {
         font-family:
@@ -35,7 +36,8 @@
       }
 
       .sidebar.collapsed {
-        width: 45px;
+        width: 64px;
+        box-sizing: border-box;
       }
 
       .sidebar.collapsed h2 {
@@ -44,7 +46,7 @@
 
       .sidebar.collapsed .toggle {
         width: 100%;
-        margin-left: 5px;
+        margin-left: 0;
       }
 
       .sidebar h2 {
@@ -336,8 +338,14 @@
         text-align: center;
       }
 
-      .sidebar a[href="admin.html"] span:first-child::before {
+      .sidebar a[href="adminpanel.html"] span:first-child::before {
         content: "▣";
+        font-size: 19px;
+        color: #fff;
+      }
+
+      .sidebar a[href="adminpanel.html"] span:first-child::before {
+        content: "\\1F465";
         font-size: 19px;
         color: #fff;
       }
@@ -345,6 +353,21 @@
       .sidebar a[href="slamaster.html"] span:first-child::before {
         content: "◷";
         font-size: 20px;
+        color: #fff;
+      }
+
+      .sidebar a[href="adminpanel.html"] span:first-child {
+        font-size: 0 !important;
+      }
+
+      .sidebar a[href="adminpanel.html"] span:first-child::before {
+        content: "" !important;
+        display: inline-block;
+        width: 15px;
+        height: 15px;
+        border: 2px solid #fff;
+        border-radius: 3px;
+        box-sizing: border-box;
         color: #fff;
       }
 
@@ -360,8 +383,8 @@
       }
 
       .sidebar.collapsed a {
-        width: 44px;
-        margin: 0 auto;
+        width: 100%;
+        margin: 0;
         justify-content: center;
         padding: 11px 0;
       }
@@ -416,6 +439,10 @@
         background: #fff;
       }
 
+      .module-host {
+        width: 100%;
+      }
+
       .admin-shell {
         flex-direction: column;
       }
@@ -451,7 +478,7 @@
           <button class="toggle" id="sidebarToggle">☰</button>
           <h2>Mobile Admin</h2>
           <a class="active" href="adminpanel.html"
-            ><span></span><span>User Master</span></a
+            ><span>&#128100;</span><span>User Master</span></a
           >
           <a href="slamaster.html"><span>⏱</span><span>SLA Master</span></a>
           <a href="villagemaster.html"
@@ -523,7 +550,7 @@
                 </div>
               </section>
             </div>
-            <iframe id="embeddedPanel" class="embedded-panel" title="Admin module"></iframe>
+            <div id="moduleHost" class="module-host"></div>
           </div>
         </main>
       </div>
@@ -683,12 +710,55 @@
         document.getElementById("search").onkeydown = (e) => {
           if (e.key === "Enter") load();
         };
+        document.getElementById("search").oninput = load;
+        document.getElementById("search").oninput = load;
         load();
         const userContent = document.getElementById("userMasterContent");
-        const embedded = document.getElementById("embeddedPanel");
+        const moduleHost = document.getElementById("moduleHost");
+        let moduleRequest = 0;
+        async function loadModule(url) {
+          const requestId = ++moduleRequest;
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("Could not load " + url);
+          const html = await response.text();
+          if (requestId !== moduleRequest) return;
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          doc.querySelectorAll("link[rel=stylesheet]").forEach((link) => {
+            const styleLink = document.createElement("link");
+            styleLink.rel = "stylesheet";
+            styleLink.href = link.href;
+            styleLink.dataset.adminModule = url;
+            document.head.appendChild(styleLink);
+          });
+          doc.querySelectorAll("style").forEach((style) => {
+            const moduleStyle = document.createElement("style");
+            moduleStyle.textContent = style.textContent;
+            moduleStyle.dataset.adminModule = url;
+            document.head.appendChild(moduleStyle);
+          });
+          moduleHost.replaceChildren(...Array.from(doc.body.childNodes).map((node) =>
+            document.importNode(node, true),
+          ));
+          for (const source of doc.querySelectorAll("script")) {
+            const script = document.createElement("script");
+            if (source.src) script.src = source.src;
+            else script.textContent = source.textContent;
+            document.body.appendChild(script);
+            if (source.src) await new Promise((resolve, reject) => {
+              script.onload = resolve;
+              script.onerror = reject;
+            });
+          }
+        }
+        function showUserMaster() {
+          ++moduleRequest;
+          moduleHost.replaceChildren();
+          document.querySelectorAll("[data-admin-module]").forEach((node) => node.remove());
+          userContent.style.display = "block";
+        }
         document
           .querySelectorAll(
-            '.sidebar a[href="admin.html"],.sidebar a[href="slamaster.html"],.sidebar a[href="villagemaster.html"]',
+            '.sidebar a[href="adminpanel.html"],.sidebar a[href="slamaster.html"],.sidebar a[href="villagemaster.html"]',
           )
           .forEach((link) => {
             link.onclick = (event) => {
@@ -697,15 +767,13 @@
                 .querySelectorAll(".sidebar a")
                 .forEach((item) => item.classList.remove("active"));
               link.classList.add("active");
-              if (link.getAttribute("href") === "admin.html") {
-                userContent.style.display = "block";
-                embedded.style.display = "none";
-                embedded.removeAttribute("src");
+              if (link.getAttribute("href") === "adminpanel.html") {
+                showUserMaster();
               } else {
                 userContent.style.display = "none";
-                embedded.src = link.getAttribute("href");
-                embedded.title = link.querySelector("span:last-child").textContent;
-                embedded.style.display = "block";
+                loadModule(link.getAttribute("href")).catch((error) => {
+                  moduleHost.textContent = error.message;
+                });
               }
             };
           });

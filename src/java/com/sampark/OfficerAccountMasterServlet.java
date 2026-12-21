@@ -20,6 +20,7 @@ public class OfficerAccountMasterServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setContentType("application/json;charset=UTF-8");
+        response.setCharacterEncoding("UTF-8");
         try {
             authorize(request);
             JSONArray accounts = new JSONArray();
@@ -80,6 +81,8 @@ public class OfficerAccountMasterServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setContentType("application/json;charset=UTF-8");
+        response.setCharacterEncoding("UTF-8");
+        request.setCharacterEncoding("UTF-8");
         try {
             authorize(request);
             JSONObject body = new JSONObject(readBody(request));

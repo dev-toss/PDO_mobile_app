@@ -31,19 +31,6 @@ Thumbs.db
 *.bak
 
 # Extracted WAR contents and local migration helpers
-/META-INF/
-/WEB-INF/
-/adminpanel.html
-/ceodashboard.html
-/citizen-i18n-options.js
-/citizen-i18n.js
-/citizen.html
-/eodashboard.html
-/gramaphone.jpeg
-/mobile-table-cards.js
-/photo-compression.js
-/pdodashboard.html
-/slamaster.html
-/villagemaster.html
+
 /db/InspectMobileAuthSchema.java
 /db/RemoveNodalTickets.java
