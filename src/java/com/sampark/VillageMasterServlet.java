@@ -71,7 +71,6 @@ public class VillageMasterServlet extends HttpServlet {
         String sql
                 = "SELECT pdo_gram_panchayat_code AS `GP Code`, "
                 + "pdo_taluka AS `Taluka`, pdo_gram_panchayat AS `Gram Panchayat`, "
-                + "pdo_nodal_officer AS `Nodal Officer`, pdo_nodal_no1 AS `Nodal No`, "
                 + "pdo_pdo_officer AS `PDO Officer`, pdo_pdo_no1 AS `PDO No`, "
                 + "pdo_eo_officer AS `EO Officer`, pdo_eo_no1 AS `EO No` "
                 + "FROM pdo_village_data_new ORDER BY pdo_taluka, pdo_gram_panchayat";
@@ -86,7 +85,6 @@ public class VillageMasterServlet extends HttpServlet {
         String sql
                 = "SELECT DATE_FORMAT(action_at, '%Y-%m-%d %H:%i:%s') AS `Changed At`, "
                 + "action_by AS `Changed By`, "
-                + "pdo_nodal_officer AS `Nodal Officer`, pdo_nodal_no1 AS `Nodal No`, "
                 + "pdo_pdo_officer AS `PDO Officer`, pdo_pdo_no1 AS `PDO No`, "
                 + "pdo_eo_officer AS `EO Officer`, pdo_eo_no1 AS `EO No` "
                 + "FROM pdo_village_data_history WHERE pdo_gram_panchayat_code = ? "
@@ -100,8 +98,6 @@ public class VillageMasterServlet extends HttpServlet {
 
     private JSONObject handleUpdate(Connection conn, JSONObject req) throws Exception {
         String gpCode = req.optString("gpCode", "");
-        String nodalName = req.optString("nodalOfficer", "");
-        String nodalNo = req.optString("nodalNo", "");
         String pdoName = req.optString("pdoOfficer", "");
         String pdoNo = req.optString("pdoNo", "");
         String eoName = req.optString("eoOfficer", "");
@@ -134,10 +130,10 @@ public class VillageMasterServlet extends HttpServlet {
         String historySql
                 = "INSERT INTO pdo_village_data_history ("
                 + "pdo_gram_panchayat_code, pdo_taluka, pdo_gram_panchayat, "
-                + "pdo_nodal_officer, pdo_nodal_no1, pdo_pdo_officer, pdo_pdo_no1, "
+                + "pdo_pdo_officer, pdo_pdo_no1, "
                 + "pdo_eo_officer, pdo_eo_no1, action_by, action_at) "
                 + "SELECT pdo_gram_panchayat_code, pdo_taluka, pdo_gram_panchayat, "
-                + "pdo_nodal_officer, pdo_nodal_no1, pdo_pdo_officer, pdo_pdo_no1, "
+                + "pdo_pdo_officer, pdo_pdo_no1, "
                 + "pdo_eo_officer, pdo_eo_no1, ?, NOW() "
                 + "FROM pdo_village_data_new WHERE pdo_gram_panchayat_code = ?";
 
@@ -158,19 +154,16 @@ public class VillageMasterServlet extends HttpServlet {
         // 2) apply the update — taluka / gram panchayat are never touched
         String updateSql
                 = "UPDATE pdo_village_data_new SET "
-                + "pdo_nodal_officer = ?, pdo_nodal_no1 = ?, "
                 + "pdo_pdo_officer = ?, pdo_pdo_no1 = ?, "
                 + "pdo_eo_officer = ?, pdo_eo_no1 = ? "
                 + "WHERE pdo_gram_panchayat_code = ?";
 
         PreparedStatement updStmt = conn.prepareStatement(updateSql);
-        updStmt.setString(1, nodalName);
-        updStmt.setString(2, nodalNo);
-        updStmt.setString(3, pdoName);
-        updStmt.setString(4, pdoNo);
-        updStmt.setString(5, eoName);
-        updStmt.setString(6, eoNo);
-        updStmt.setString(7, gpCode);
+        updStmt.setString(1, pdoName);
+        updStmt.setString(2, pdoNo);
+        updStmt.setString(3, eoName);
+        updStmt.setString(4, eoNo);
+        updStmt.setString(5, gpCode);
         updStmt.executeUpdate();
         updStmt.close();
 

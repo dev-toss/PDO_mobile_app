@@ -162,6 +162,7 @@
                 font-weight:600;
                 color:var(--text-muted);
             }
+            .required-mark{color:#b42318;font-weight:800;margin-left:2px;}
             .field input, .field select{
                 padding:9px 10px;
                 border:1px solid #cbd5e1;
@@ -781,8 +782,8 @@
                     </div>
 
                     <div class="field">
-                        <label>EO Remarks <span style="font-weight:400;"></span></label>
-                        <textarea id="mEoRemarks" placeholder="Enter review comments "></textarea>
+                        <label>EO Remarks <span class="required-mark">*</span></label>
+                        <textarea id="mEoRemarks" placeholder="Enter review comments" required aria-required="true"></textarea>
                     </div>
 
                     <div class="decision-row" id="decisionRow">
@@ -822,7 +823,7 @@
 
                 var API_URL = "Api";
                 var UPDATE_URL = "eo/review-action";
-                var HISTORY_PROCEDURE = "sp_data_nodal_history";
+                var HISTORY_PROCEDURE = "sp_ticket_history";
                 var SOURCE = "EO";
                 var USERNAME = new URLSearchParams(window.location.search).get("username") || "";
 
@@ -1442,8 +1443,9 @@
                     }
 
                     var eoRemarks = $("#mEoRemarks").val();
-                    if (decision === "Reject" && !eoRemarks.trim()) {
-                        alert("please enter a reason for rejection in EO remarks!");
+                    if (!eoRemarks.trim()) {
+                        alert("Please enter EO remarks before submitting the decision.");
+                        $("#mEoRemarks").focus();
                         return;
                     }
 

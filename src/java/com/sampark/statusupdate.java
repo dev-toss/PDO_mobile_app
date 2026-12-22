@@ -214,7 +214,7 @@ public class statusupdate extends HttpServlet {
             stmt.setString(6, gramPanchayat);
             stmt.setString(7, "");            // complaint_remarks: leave original untouched
             stmt.setString(8, officerName);   // pdo_pdo_assigned
-            stmt.setString(9, remarks);       // pdo_nodal_remarks
+            stmt.setString(9, remarks);       // PDO work remarks
             stmt.setString(10, status);
             stmt.setString(11, username.isEmpty() ? "test" : username);
             stmt.setString(12, category);

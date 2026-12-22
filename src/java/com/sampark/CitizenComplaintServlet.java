@@ -214,7 +214,7 @@ public class CitizenComplaintServlet extends HttpServlet {
             if (!isMobileCitizenRequest(request)) {
                 try {
                     TicketAudit.record(conn, ticketId, "COMPLAINT_CREATED", phone,
-                            null, "PDO_ASSIGN_PENDING", null, null);
+                            null, "PDO_ACCEPTANCE_PENDING", null, null);
                 } catch (SQLException auditError) {
                     Config.log("Ticket created without audit row: " + ticketId);
                 }

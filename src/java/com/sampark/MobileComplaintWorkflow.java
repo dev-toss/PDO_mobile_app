@@ -27,13 +27,13 @@ final class MobileComplaintWorkflow {
         String columns = "pdo_ticket_id,pdo_caller_number,pdo_agent_number,pdo_caller_name,"
                 + "pdo_taluka,pdo_gram_panchayat,pdo_complaint_remarks,pdo_creation_date,pdo_created_by,"
                 + "pdo_assigned_to_agent,pdo_pdo_assigned,pdo_pdo_assigned_date,pdo_accepted_date,"
-                + "pdo_resolution_date,pdo_agent_assigned_date,pdo_nodal_remarks,pdo_complaint_status,"
+                + "pdo_resolution_date,pdo_agent_assigned_date,pdo_complaint_status,"
                 + "pdo_last_modified_by,pdo_last_modified_at,issue_category,pdo_pdo_mobile_number,"
-                + "pdo_file_paths,nodal_officer,nodal_officer_number,nodal_officer_date,pdo_current_status,"
+                + "pdo_file_paths,pdo_current_status,"
                 + "pdo_pdo_remark,pdo_before_image_path,pdo_before_image_captured_at,"
                 + "pdo_before_image_path_2,pdo_before_image_captured_at_2,pdo_after_image_path,"
                 + "pdo_after_image_captured_at,pdo_after_image_path_2,pdo_after_image_captured_at_2,"
-                + "pdo_verified_by_nodal,pdo_eo_verification_date,pdo_eo_remarks,pdo_eo_assigned,"
+                + "pdo_eo_verification_date,pdo_eo_remarks,pdo_eo_assigned,"
                 + "pdo_eo_number,pdo_eo_assigned_date,pdo_eo_reject_count,pdo_ceo_remarks,"
                 + "pdo_ceo_file_path,pdo_ceo_action_date";
         try (PreparedStatement stmt = conn.prepareStatement(

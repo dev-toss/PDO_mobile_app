@@ -69,7 +69,7 @@ public class OfficerAuthFilter implements Filter {
     static boolean procedureAllowed(String role, String procedure) {
         if (role == null || procedure == null) return false;
         String name = procedure.toLowerCase(Locale.ROOT);
-        if ("sp_fetchdropdowns".equals(name) || "sp_data_nodal_history".equals(name)) return true;
+        if ("sp_fetchdropdowns".equals(name) || "sp_ticket_history".equals(name)) return true;
         switch (role) {
             case "PDO":
                 return set("sp_data_pdo_rtm", "sp_data_pdo_fetch").contains(name);
