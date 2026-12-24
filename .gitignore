@@ -34,3 +34,10 @@ Thumbs.db
 
 /db/InspectMobileAuthSchema.java
 /db/RemoveNodalTickets.java
+/db/CheckLegacyVillageTable.java
+/db/CountGp.java
+/db/DropLegacyVillageTable.java
+/db/remove_testing_data.sql
+
+# Local officer contact import data (not needed at runtime)
+/chitradurga_gp_officers_FINAL.csv

@@ -1230,6 +1230,12 @@
                             });
                 }
 
+                function isOverdue(row) {
+                    var flag = row["Overdue"];
+                    if (flag == null) flag = row["SLA Breach"];
+                    return String(flag).trim().toLowerCase() === "yes";
+                }
+
                 function applyDisplayFilter() {
                     rows = allRows.filter(function (r) {
                         var passStage = true;
@@ -1242,7 +1248,7 @@
                         }
                         var passSla = true;
                         if (slaOnlyFilter) {
-                            passSla = String(r["SLA Breach"]).toLowerCase() === "yes";
+                            passSla = isOverdue(r);
                         }
                         return passStage && passSla;
                     });
@@ -1266,7 +1272,7 @@
                         if (stage && Object.prototype.hasOwnProperty.call(counts, stage)) {
                             counts[stage]++;
                         }
-                        if (String(r["SLA Breach"]).toLowerCase() === "yes") {
+                        if (isOverdue(r)) {
                             breach++;
                         }
                     });
@@ -1379,7 +1385,7 @@
 
                     pageRows.forEach(function (row) {
                         var $tr = $("<tr></tr>");
-                        if (String(row["SLA Breach"]).toLowerCase() === "yes")
+                        if (isOverdue(row))
                             $tr.addClass("row-breach");
 
                         columns.forEach(function (colName, colIndex) {

@@ -28,32 +28,44 @@ public class OfficerAccountMasterServlet extends HttpServlet {
             String status = request.getParameter("status");
             String reset = request.getParameter("reset");
             String search = request.getParameter("search");
-            StringBuilder query = new StringBuilder(
-                    "SELECT id, mobile_number, officer_name, role_code, role_name, status, "
-                    + "reset_requested, password_ciphertext, created_at, updated_at, last_login_at "
-                    + "FROM officer_account_master WHERE 1=1");
+            int requestedPage = positiveInt(request.getParameter("page"), 1);
+            int pageSize = pageSize(request.getParameter("pageSize"));
+            StringBuilder filters = new StringBuilder(" FROM officer_account_master WHERE 1=1");
             List<String> parameters = new ArrayList<String>();
             if (role != null && !role.trim().isEmpty()) {
-                query.append(" AND role_name = ?");
+                filters.append(" AND role_name = ?");
                 parameters.add(role.trim().toUpperCase());
             }
             if (status != null && !status.trim().isEmpty()) {
-                query.append(" AND status = ?");
+                filters.append(" AND status = ?");
                 parameters.add(status.trim().toUpperCase());
             }
-            if ("pending".equalsIgnoreCase(reset)) query.append(" AND reset_requested = 1");
+            if ("pending".equalsIgnoreCase(reset)) filters.append(" AND reset_requested = 1");
             if (search != null && !search.trim().isEmpty()) {
-                query.append(" AND (mobile_number LIKE ? OR officer_name LIKE ?)");
+                filters.append(" AND (mobile_number LIKE ? OR officer_name LIKE ?)");
                 parameters.add("%" + search.trim() + "%");
                 parameters.add("%" + search.trim() + "%");
             }
-            query.append(" ORDER BY role_code, officer_name");
             try (Connection connection = Config.getConnection();
-                 PreparedStatement statement = connection.prepareStatement(query.toString())) {
-                for (int index = 0; index < parameters.size(); index++) {
-                    statement.setString(index + 1, parameters.get(index));
+                 PreparedStatement countStatement = connection.prepareStatement("SELECT COUNT(*)" + filters)) {
+                bindParameters(countStatement, parameters);
+                int totalCount;
+                try (ResultSet countRows = countStatement.executeQuery()) {
+                    countRows.next();
+                    totalCount = countRows.getInt(1);
                 }
-                try (ResultSet rows = statement.executeQuery()) {
+
+                int totalPages = totalCount == 0 ? 1 : (totalCount + pageSize - 1) / pageSize;
+                int currentPage = Math.min(requestedPage, totalPages);
+                int offset = (currentPage - 1) * pageSize;
+                String query = "SELECT id, mobile_number, officer_name, role_code, role_name, status, "
+                        + "reset_requested, password_ciphertext, created_at, updated_at, last_login_at"
+                        + filters + " ORDER BY role_code, officer_name LIMIT ? OFFSET ?";
+                try (PreparedStatement statement = connection.prepareStatement(query)) {
+                    bindParameters(statement, parameters);
+                    statement.setInt(parameters.size() + 1, pageSize);
+                    statement.setInt(parameters.size() + 2, offset);
+                    try (ResultSet rows = statement.executeQuery()) {
                     while (rows.next()) {
                         JSONObject account = new JSONObject();
                         account.put("id", rows.getLong("id"));
@@ -69,13 +81,40 @@ public class OfficerAccountMasterServlet extends HttpServlet {
                         account.put("lastLoginAt", rows.getString("last_login_at"));
                         accounts.put(account);
                     }
+                    }
                 }
+                JSONObject responseBody = new JSONObject()
+                        .put("success", true)
+                        .put("accounts", accounts)
+                        .put("totalCount", totalCount)
+                        .put("page", currentPage)
+                        .put("pageSize", pageSize);
+                response.getWriter().write(responseBody.toString());
             }
-            response.getWriter().write(new JSONObject().put("success", true).put("accounts", accounts).toString());
         } catch (Exception error) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.getWriter().write(new JSONObject().put("success", false).put("message", error.getMessage()).toString());
         }
+    }
+
+    private static void bindParameters(PreparedStatement statement, List<String> parameters) throws Exception {
+        for (int index = 0; index < parameters.size(); index++) {
+            statement.setString(index + 1, parameters.get(index));
+        }
+    }
+
+    private static int positiveInt(String value, int fallback) {
+        try {
+            int parsed = Integer.parseInt(value == null ? "" : value);
+            return parsed > 0 ? parsed : fallback;
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private static int pageSize(String value) {
+        int parsed = positiveInt(value, 10);
+        return parsed == 25 || parsed == 50 || parsed == 100 ? parsed : 10;
     }
 
     @Override
@@ -200,12 +239,7 @@ public class OfficerAccountMasterServlet extends HttpServlet {
     }
 
     private int roleCode(String role) {
-        switch (role) {
-            case "PDO": return 36;
-            case "EO": return 37;
-            case "CEO": return 38;
-            default: return 0;
-        }
+        return OfficerRoles.code(role);
     }
 
     private String readBody(HttpServletRequest request) throws IOException {

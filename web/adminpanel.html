@@ -188,6 +188,36 @@
         overflow: auto;
       }
 
+      .pagination {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-top: 14px;
+        color: #665866;
+        font-size: 0.88rem;
+      }
+
+      .pagination select,
+      .pagination button {
+        border: 1px solid #d7c9da;
+        border-radius: 7px;
+        background: #fff;
+        padding: 7px 10px;
+        font: inherit;
+      }
+
+      .pagination button {
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      .pagination button:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
+      }
+
       table {
         width: 100%;
         border-collapse: collapse;
@@ -511,6 +541,10 @@
                         <option>PDO</option>
                         <option>EO</option>
                         <option>CEO</option>
+                        <option>AE</option>
+                        <option>JE</option>
+                        <option>AEE</option>
+                        <option>EE</option>
                       </select>
                     </div>
                     <div class="field">
@@ -522,13 +556,13 @@
                       </select>
                     </div>
                     <div class="field">
-                      <label>Reset</label
+                      <label>Reset Requests</label
                       ><select id="resetFilter">
                         <option value="">All</option>
                         <option value="pending">Pending</option>
                       </select>
                     </div>
-                    <button class="btn" id="refreshList">Reset</button>
+                    <button class="btn" id="refreshList">Reset All</button>
                   </div>
                 </div>
                 <div id="notice" class="notice"></div>
@@ -548,6 +582,18 @@
                     <tbody id="accounts"></tbody>
                   </table>
                 </div>
+                <div class="pagination" aria-label="User Master pagination">
+                  <label for="pageSize">Rows per page</label>
+                  <select id="pageSize">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                  <span id="pageInfo">0–0 of 0</span>
+                  <button type="button" id="prevPage" disabled>Previous</button>
+                  <button type="button" id="nextPage" disabled>Next</button>
+                </div>
               </section>
             </div>
             <div id="moduleHost" class="module-host"></div>
@@ -558,6 +604,7 @@
     <script>
       (() => {
         const notice = document.getElementById("notice");
+        let currentPage = 1;
         const headers = () => ({ "Content-Type": "application/json" });
         const request = (method, body) =>
           fetch("officer-account-master", {
@@ -569,12 +616,15 @@
           notice.className = "notice " + kind;
           notice.textContent = text;
         }
-        function load() {
+        function load(page = 1) {
+          currentPage = page;
           const query = new URLSearchParams({
             role: document.getElementById("roleFilter").value,
             status: document.getElementById("statusFilter").value,
             reset: document.getElementById("resetFilter").value,
             search: document.getElementById("search").value,
+            page: String(page),
+            pageSize: document.getElementById("pageSize").value,
           });
           fetch("officer-account-master?" + query.toString(), {
             headers: headers(),
@@ -583,6 +633,16 @@
             .then((data) => {
               if (!data.success)
                 throw new Error(data.message || "Could not load accounts");
+               currentPage = Number(data.page) || 1;
+               const totalCount = Number(data.totalCount) || 0;
+               const pageSize = Number(data.pageSize) || 10;
+               const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+               const first = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+               const last = Math.min(currentPage * pageSize, totalCount);
+               document.getElementById("pageInfo").textContent =
+                 `${first}–${last} of ${totalCount}`;
+               document.getElementById("prevPage").disabled = currentPage <= 1;
+               document.getElementById("nextPage").disabled = currentPage >= totalPages;
               const tbody = document.getElementById("accounts");
               tbody.replaceChildren();
               data.accounts.forEach((a) => {
@@ -605,7 +665,7 @@
                 password.type = "password";
                 const role = document.createElement("select");
                 role.className = "row-input";
-                ["PDO", "EO", "CEO"].forEach((v) => {
+                ["PDO", "EO", "CEO", "AE", "JE", "AEE", "EE"].forEach((v) => {
                   const o = document.createElement("option");
                   o.value = v;
                   o.textContent = v;
@@ -660,7 +720,7 @@
                   cancel.hidden = !enabled;
                 };
                 edit.onclick = () => setEditing(true);
-                cancel.onclick = load;
+                 cancel.onclick = () => load(currentPage);
                 save.onclick = () =>
                   request("POST", {
                     action: "update",
@@ -674,7 +734,7 @@
                     .then((data) => {
                       if (!data.success) throw new Error(data.message);
                       show("Account updated", "success");
-                      load();
+                       load(currentPage);
                     })
                     .catch((e) => show(e.message, "error"));
                 actions.append(edit, save, cancel);
@@ -692,32 +752,39 @@
             })
             .catch((e) => show(e.message, "error"));
         }
-        function resetAndLoad() {
+         function resetAndLoad() {
           document.getElementById("search").value = "";
           document.getElementById("roleFilter").value = "";
           document.getElementById("statusFilter").value = "";
           document.getElementById("resetFilter").value = "";
           notice.className = "notice";
           notice.textContent = "";
-          load();
+          load(1);
         }
         document.getElementById("refreshList").onclick = resetAndLoad;
         document.getElementById("sidebarToggle").onclick = () =>
           document.getElementById("sidebar").classList.toggle("collapsed");
         ["roleFilter", "statusFilter", "resetFilter"].forEach(
-          (id) => (document.getElementById(id).onchange = load),
+          (id) => (document.getElementById(id).onchange = () => load(1)),
         );
         document.getElementById("search").onkeydown = (e) => {
-          if (e.key === "Enter") load();
+          if (e.key === "Enter") load(1);
         };
-        document.getElementById("search").oninput = load;
-        load();
+        document.getElementById("search").oninput = () => load(1);
+        document.getElementById("pageSize").onchange = () => load(1);
+        document.getElementById("prevPage").onclick = () => {
+          if (currentPage > 1) load(currentPage - 1);
+        };
+        document.getElementById("nextPage").onclick = () => load(currentPage + 1);
+        load(1);
         const userContent = document.getElementById("userMasterContent");
         const moduleHost = document.getElementById("moduleHost");
         let moduleRequest = 0;
         async function loadModule(url) {
           const requestId = ++moduleRequest;
-          const response = await fetch(url);
+          const response = await fetch(url + "?moduleVersion=20261223", {
+            cache: "no-store",
+          });
           if (!response.ok) throw new Error("Could not load " + url);
           const html = await response.text();
           if (requestId !== moduleRequest) return;

@@ -125,21 +125,12 @@ public class OfficerAuthServlet extends HttpServlet {
     }
 
     private static String roleCode(String role) {
-        switch (role == null ? "" : role.toUpperCase()) {
-            case "PDO": return "36";
-            case "EO": return "37";
-            case "CEO": return "38";
-            default: return null;
-        }
+        int code = OfficerRoles.code(role);
+        return code == 0 ? null : String.valueOf(code);
     }
 
     static String dashboardPath(String role) {
-        switch (role) {
-            case "PDO": return "pdodashboard.html";
-            case "EO": return "eodashboard.html";
-            case "CEO": return "ceodashboard.html";
-            default: throw new IllegalArgumentException("Unknown officer role");
-        }
+        return OfficerRoles.dashboardPath(role);
     }
 
     static String sessionRole(HttpServletRequest request) {

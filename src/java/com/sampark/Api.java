@@ -79,6 +79,12 @@ public class Api extends HttpServlet {
             rs.close();
             stmt.close();
 
+            if ("sp_data_eo_rtm".equalsIgnoreCase(procedureName)
+                    || "sp_data_ceo_rtm".equalsIgnoreCase(procedureName)) {
+                DashboardOverdue.includeUpstream(conn, colArray, list,
+                        "sp_data_ceo_rtm".equalsIgnoreCase(procedureName));
+            }
+
             JSONObject finalData = new JSONObject();
             finalData.put("columns", colArray);
             finalData.put("rows", list);

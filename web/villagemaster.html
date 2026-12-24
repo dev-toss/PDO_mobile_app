@@ -327,10 +327,6 @@
                         <select id="fTaluka"><option value="">Select</option></select>
                     </div>
 
-                    <div class="field nodal-field">
-                        <label>Nodal Officer</label>
-                        <select id="fNodal"><option value="">Select</option></select>
-                    </div>
                     <div class="field">
                         <label>EO Officer</label>
                         <select id="fEO"><option value="">Select</option></select>
@@ -342,6 +338,14 @@
                     <div class="field">
                         <label>PDO Officer</label>
                         <select id="fPDO"><option value="">Select</option></select>
+                    </div>
+                    <div class="field">
+                        <label>AE/JE Officer</label>
+                        <select id="fRwsEngineer"><option value="">Select</option></select>
+                    </div>
+                    <div class="field">
+                        <label>AEE Officer</label>
+                        <select id="fAee"><option value="">Select</option></select>
                     </div>
 
                     <div class="filters-actions">
@@ -395,18 +399,6 @@
                         </div>
                     </div>
 
-                    <div class="section-label nodal-field">Nodal Officer</div>
-                    <div class="modal-row nodal-field">
-                        <div class="field">
-                            <label>Name</label>
-                            <input type="text" id="eNodalOfficer" placeholder="Nodal Officer name" />
-                        </div>
-                        <div class="field">
-                            <label>Number</label>
-                            <input type="text" id="eNodalNo" placeholder="Nodal Officer number" />
-                        </div>
-                    </div>
-
                     <div class="section-label">PDO Officer</div>
                     <div class="modal-row">
                         <div class="field">
@@ -428,6 +420,51 @@
                         <div class="field">
                             <label>Number</label>
                             <input type="text" id="eEoNo" placeholder="EO Officer number" />
+                        </div>
+                    </div>
+
+                    <div class="section-label">AE/JE Officer</div>
+                    <div class="modal-row">
+                        <div class="field">
+                            <label>Name</label>
+                            <input type="text" id="eRwsEngineer" placeholder="AE/JE Officer name" />
+                        </div>
+                        <div class="field">
+                            <label>Number</label>
+                            <input type="text" id="eRwsEngineerNo" placeholder="AE/JE Officer number" inputmode="numeric" maxlength="10" />
+                        </div>
+                    </div>
+                    <div class="modal-row">
+                        <div class="field">
+                            <label>Designation</label>
+                            <select id="eRwsDesignation">
+                                <option value="AE">AE</option>
+                                <option value="JE">JE</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="section-label">AEE Officer</div>
+                    <div class="modal-row">
+                        <div class="field">
+                            <label>Name</label>
+                            <input type="text" id="eRwsAee" placeholder="AEE Officer name" />
+                        </div>
+                        <div class="field">
+                            <label>Number</label>
+                            <input type="text" id="eRwsAeeNo" placeholder="AEE Officer number" inputmode="numeric" maxlength="10" />
+                        </div>
+                    </div>
+
+                    <div class="section-label">EE Officer</div>
+                    <div class="modal-row">
+                        <div class="field">
+                            <label>Name</label>
+                            <input type="text" id="eRwsEe" placeholder="EE Officer name" />
+                        </div>
+                        <div class="field">
+                            <label>Number</label>
+                            <input type="text" id="eRwsEeNo" placeholder="EE Officer number" inputmode="numeric" maxlength="10" />
                         </div>
                     </div>
 
@@ -509,6 +546,17 @@
                     });
                 }
 
+                function fillDataFilter(id, column) {
+                    var values = {};
+                    allRows.forEach(function (row) {
+                        if (row[column]) values[row[column]] = true;
+                    });
+                    var $select = $(id).html('<option value="">Select</option>');
+                    Object.keys(values).sort().forEach(function (value) {
+                        $select.append($("<option></option>").val(value).text(value));
+                    });
+                }
+
                 // ---------- cascading filter loaders ----------
                 function loadTalukaFilter() {
                     callProcedure("sp_fetchDropDowns", ["DISTRICT", "", "", ""]).done(function (resp) {
@@ -523,30 +571,21 @@
                         if (resp && resp.success)
                             fillSelect($("#fGP"), resp.result.rows);
                     });
-                    loadNodalFilter(talukaVal, "");
+                    loadEOFilter(talukaVal, "");
                 }
 
-                function loadNodalFilter(talukaVal, gpVal) {
-                    $("#fNodal").html('<option value="">Select</option>');
-                    callProcedure("sp_fetchDropDownsCascade", ["NODAL", talukaVal || "", gpVal || "", "", ""]).done(function (resp) {
-                        if (resp && resp.success)
-                            fillSelect($("#fNodal"), resp.result.rows);
-                    });
-                    loadEOFilter(talukaVal, gpVal, "");
-                }
-
-                function loadEOFilter(talukaVal, gpVal, nodalVal) {
+                function loadEOFilter(talukaVal, gpVal) {
                     $("#fEO").html('<option value="">Select</option>');
-                    callProcedure("sp_fetchDropDownsCascade", ["PDOEXEC", talukaVal || "", gpVal || "", nodalVal || "", ""]).done(function (resp) {
+                    callProcedure("sp_fetchDropDownsCascade", ["PDOEXEC", talukaVal || "", gpVal || "", "", ""]).done(function (resp) {
                         if (resp && resp.success)
                             fillSelect($("#fEO"), resp.result.rows);
                     });
-                    loadPDOFilter(talukaVal, gpVal, nodalVal, "");
+                    loadPDOFilter(talukaVal, gpVal, "");
                 }
 
-                function loadPDOFilter(talukaVal, gpVal, nodalVal, eoVal) {
+                function loadPDOFilter(talukaVal, gpVal, eoVal) {
                     $("#fPDO").html('<option value="">Select</option>');
-                    callProcedure("sp_fetchDropDownsCascade", ["PDOOFFICER", talukaVal || "", gpVal || "", nodalVal || "", eoVal || ""]).done(function (resp) {
+                    callProcedure("sp_fetchDropDownsCascade", ["PDOOFFICER", talukaVal || "", gpVal || "", "", eoVal || ""]).done(function (resp) {
                         if (resp && resp.success)
                             fillSelect($("#fPDO"), resp.result.rows);
                     });
@@ -556,13 +595,10 @@
                     loadGPFilter($(this).val());
                 });
                 $("#fGP").on("change", function () {
-                    loadNodalFilter($("#fTaluka").val(), $(this).val());
-                });
-                $("#fNodal").on("change", function () {
-                    loadEOFilter($("#fTaluka").val(), $("#fGP").val(), $(this).val());
+                    loadEOFilter($("#fTaluka").val(), $(this).val());
                 });
                 $("#fEO").on("change", function () {
-                    loadPDOFilter($("#fTaluka").val(), $("#fGP").val(), $("#fNodal").val(), $(this).val());
+                    loadPDOFilter($("#fTaluka").val(), $("#fGP").val(), $(this).val());
                 });
 
                 function showLoading(state) {
@@ -583,6 +619,8 @@
                                         });
                                         return obj;
                                     });
+                                    fillDataFilter("#fRwsEngineer", "AE/JE Officer");
+                                    fillDataFilter("#fAee", "AEE Officer");
                                 } else {
                                     columns = [];
                                     allRows = [];
@@ -604,13 +642,17 @@
                     var gpF = $("#fGP").val();
                     var eoF = $("#fEO").val();
                     var pdoF = $("#fPDO").val();
+                    var engineerF = $("#fRwsEngineer").val();
+                    var aeeF = $("#fAee").val();
 
                     rows = allRows.filter(function (r) {
                         var okTaluka = !talukaF || r["Taluka"] === talukaF;
                         var okGp = !gpF || r["Gram Panchayat"] === gpF;
                         var okEo = !eoF || r["EO Officer"] === eoF;
                         var okPdo = !pdoF || r["PDO Officer"] === pdoF;
-                        return okTaluka && okGp && okEo && okPdo;
+                        var okEngineer = !engineerF || r["AE/JE Officer"] === engineerF;
+                        var okAee = !aeeF || r["AEE Officer"] === aeeF;
+                        return okTaluka && okGp && okEo && okPdo && okEngineer && okAee;
                     });
                     page = 1;
                     renderTable();
@@ -630,7 +672,8 @@
                     $("#emptyState").hide();
 
                     var visibleColumns = columns.filter(function (c) {
-                        return c !== "GP Code" && c !== "Nodal Officer" && c !== "Nodal No";
+                        return ["GP Code", "Nodal Officer", "Nodal No", "RWS Engineer Name",
+                            "RWS Engineer Designation", "RWS AEE Name", "RWS EE Name"].indexOf(c) === -1;
                     });
 
                     visibleColumns.forEach(function (c) {
@@ -700,7 +743,8 @@
                 $("#btnApply").on("click", applyFilter);
                 $("#btnClear").on("click", function () {
                     $("#fTaluka").val("");
-                    loadGPFilter("");   // cascades resets down through GP → Nodal → EO → PDO
+                    $("#fRwsEngineer, #fAee").val("");
+                    loadGPFilter("");
                     applyFilter();
                 });
 
@@ -712,6 +756,14 @@
                     $("#ePdoNo").val(row["PDO No"] || "");
                     $("#eEoOfficer").val(row["EO Officer"] || "");
                     $("#eEoNo").val(row["EO No"] || "");
+                    $("#eRwsEngineer").val(row["RWS Engineer Name"] || "");
+                    var designation = String(row["RWS Engineer Designation"] || "").toUpperCase();
+                    $("#eRwsDesignation").val(designation.indexOf("JUNIOR") >= 0 || designation === "JE" ? "JE" : "AE");
+                    $("#eRwsEngineerNo").val(row["AE/JE No"] || "");
+                    $("#eRwsAee").val(row["RWS AEE Name"] || row["AEE Officer"] || "");
+                    $("#eRwsAeeNo").val(row["AEE No"] || "");
+                    $("#eRwsEe").val(row["RWS EE Name"] || row["EE Officer"] || "");
+                    $("#eRwsEeNo").val(row["EE No"] || "");
                     $("#editModalOverlay").addClass("open");
                 }
 
@@ -739,6 +791,13 @@
                         pdoNo: $("#ePdoNo").val(),
                         eoOfficer: $("#eEoOfficer").val(),
                         eoNo: $("#eEoNo").val(),
+                        rwsEngineerName: $("#eRwsEngineer").val(),
+                        rwsEngineerDesignation: $("#eRwsDesignation").val(),
+                        rwsEngineerNo: $("#eRwsEngineerNo").val(),
+                        rwsAeeName: $("#eRwsAee").val(),
+                        rwsAeeNo: $("#eRwsAeeNo").val(),
+                        rwsEeName: $("#eRwsEe").val(),
+                        rwsEeNo: $("#eRwsEeNo").val(),
                         username: USERNAME || "test"
                     }).done(function (resp) {
                         if (resp && resp.success) {

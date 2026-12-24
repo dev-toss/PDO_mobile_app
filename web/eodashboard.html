@@ -669,7 +669,6 @@
                     <div class="stat-label"><span class="stat-icon">&#10060;</span>Rejected</div>
                     <div class="stat-value" id="statRejected">0</div>
                 </div>
-                <!-- SLA Breach filters client-side on the "SLA Breach" column returned by the procedure -->
                 <div class="stat-card breach" id="slaBreachCard">
                     <div class="stat-label"><span class="stat-icon">&#9888;</span>Overdue</div>
                     <div class="stat-value" id="statBreach">0</div>
@@ -914,6 +913,12 @@
                             });
                 }
 
+                function isOverdue(row) {
+                    var flag = row["Overdue"];
+                    if (flag == null) flag = row["SLA Breach"];
+                    return String(flag).trim().toLowerCase() === "yes";
+                }
+
                 function applyDisplayFilter() {
                     var categoryVal = $("#fCategory").val();
 
@@ -928,7 +933,7 @@
                         }
                         var passSla = true;
                         if (slaOnlyFilter) {
-                            passSla = String(r["SLA Breach"]).toLowerCase() === "yes";
+                            passSla = isOverdue(r);
                         }
                         var passCategory = true;
                         if (categoryVal) {
@@ -957,7 +962,7 @@
                         if (stage && Object.prototype.hasOwnProperty.call(counts, stage)) {
                             counts[stage]++;
                         }
-                        if (String(r["SLA Breach"]).toLowerCase() === "yes") {
+                        if (isOverdue(r)) {
                             breach++;
                         }
                         if (String(r["Created By"] || "").toLowerCase() === "citizen"
@@ -1066,7 +1071,7 @@
 
                     pageRows.forEach(function (row) {
                         var $tr = $("<tr></tr>");
-                        if (String(row["SLA Breach"]).toLowerCase() === "yes")
+                        if (isOverdue(row))
                             $tr.addClass("row-breach");
 
                         columns.forEach(function (colName, colIndex) {

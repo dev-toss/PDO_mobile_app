@@ -72,8 +72,14 @@ public class VillageMasterServlet extends HttpServlet {
                 = "SELECT pdo_gram_panchayat_code AS `GP Code`, "
                 + "pdo_taluka AS `Taluka`, pdo_gram_panchayat AS `Gram Panchayat`, "
                 + "pdo_pdo_officer AS `PDO Officer`, pdo_pdo_no1 AS `PDO No`, "
-                + "pdo_eo_officer AS `EO Officer`, pdo_eo_no1 AS `EO No` "
-                + "FROM pdo_village_data_new ORDER BY pdo_taluka, pdo_gram_panchayat";
+                + "pdo_eo_officer AS `EO Officer`, pdo_eo_no1 AS `EO No`, "
+                + "CASE WHEN NULLIF(TRIM(rws_engineer_name), '') IS NULL THEN '' ELSE CONCAT(rws_engineer_name, ' (', CASE WHEN UPPER(rws_engineer_designation) LIKE '%JUNIOR%' OR UPPER(rws_engineer_designation) = 'JE' THEN 'JE' ELSE 'AE' END, ')') END AS `AE/JE Officer`, "
+                + "rws_engineer_phone AS `AE/JE No`, rws_aee_name AS `AEE Officer`, "
+                + "rws_aee_phone AS `AEE No`, rws_ee_name AS `EE Officer`, rws_ee_phone AS `EE No`, "
+                + "rws_engineer_name AS `RWS Engineer Name`, rws_engineer_designation AS `RWS Engineer Designation`, "
+                + "rws_aee_name AS `RWS AEE Name`, rws_ee_name AS `RWS EE Name` "
+                + "FROM pdo_village_data_new "
+                + "ORDER BY pdo_taluka, pdo_gram_panchayat";
 
         JSONObject json = new JSONObject();
         json.put("success", true);
@@ -86,7 +92,10 @@ public class VillageMasterServlet extends HttpServlet {
                 = "SELECT DATE_FORMAT(action_at, '%Y-%m-%d %H:%i:%s') AS `Changed At`, "
                 + "action_by AS `Changed By`, "
                 + "pdo_pdo_officer AS `PDO Officer`, pdo_pdo_no1 AS `PDO No`, "
-                + "pdo_eo_officer AS `EO Officer`, pdo_eo_no1 AS `EO No` "
+                + "pdo_eo_officer AS `EO Officer`, pdo_eo_no1 AS `EO No`, "
+                + "CASE WHEN NULLIF(TRIM(rws_engineer_name), '') IS NULL THEN '' ELSE CONCAT(rws_engineer_name, ' (', CASE WHEN UPPER(rws_engineer_designation) LIKE '%JUNIOR%' OR UPPER(rws_engineer_designation) = 'JE' THEN 'JE' ELSE 'AE' END, ')') END AS `AE/JE Officer`, "
+                + "rws_engineer_phone AS `AE/JE No`, rws_aee_name AS `AEE Officer`, "
+                + "rws_aee_phone AS `AEE No`, rws_ee_name AS `EE Officer`, rws_ee_phone AS `EE No` "
                 + "FROM pdo_village_data_history WHERE pdo_gram_panchayat_code = ? "
                 + "ORDER BY action_at DESC, id DESC";
 
@@ -102,12 +111,32 @@ public class VillageMasterServlet extends HttpServlet {
         String pdoNo = req.optString("pdoNo", "");
         String eoName = req.optString("eoOfficer", "");
         String eoNo = req.optString("eoNo", "");
+        String rwsEngineerName = req.optString("rwsEngineerName", "");
+        String rwsEngineerDesignation = req.optString("rwsEngineerDesignation", "");
+        String rwsEngineerNo = req.optString("rwsEngineerNo", "");
+        String rwsAeeName = req.optString("rwsAeeName", "");
+        String rwsAeeNo = req.optString("rwsAeeNo", "");
+        String rwsEeName = req.optString("rwsEeName", "");
+        String rwsEeNo = req.optString("rwsEeNo", "");
         String modifiedBy = req.optString("username", "test");
 
         if (gpCode.isEmpty()) {
             JSONObject json = new JSONObject();
             json.put("success", false);
             json.put("result", "gpCode is required");
+            return json;
+        }
+        if (!rwsEngineerName.trim().isEmpty()
+                && !("AE".equalsIgnoreCase(rwsEngineerDesignation) || "JE".equalsIgnoreCase(rwsEngineerDesignation))) {
+            JSONObject json = new JSONObject();
+            json.put("success", false);
+            json.put("result", "AE/JE designation must be AE or JE");
+            return json;
+        }
+        if (!validOptionalMobile(rwsEngineerNo) || !validOptionalMobile(rwsAeeNo) || !validOptionalMobile(rwsEeNo)) {
+            JSONObject json = new JSONObject();
+            json.put("success", false);
+            json.put("result", "RWS officer numbers must contain 10 digits");
             return json;
         }
 
@@ -131,10 +160,14 @@ public class VillageMasterServlet extends HttpServlet {
                 = "INSERT INTO pdo_village_data_history ("
                 + "pdo_gram_panchayat_code, pdo_taluka, pdo_gram_panchayat, "
                 + "pdo_pdo_officer, pdo_pdo_no1, "
-                + "pdo_eo_officer, pdo_eo_no1, action_by, action_at) "
+                + "pdo_eo_officer, pdo_eo_no1, "
+                + "rws_engineer_name, rws_engineer_designation, rws_engineer_phone, "
+                + "rws_aee_name, rws_aee_phone, rws_ee_name, rws_ee_phone, action_by, action_at) "
                 + "SELECT pdo_gram_panchayat_code, pdo_taluka, pdo_gram_panchayat, "
                 + "pdo_pdo_officer, pdo_pdo_no1, "
-                + "pdo_eo_officer, pdo_eo_no1, ?, NOW() "
+                + "pdo_eo_officer, pdo_eo_no1, "
+                + "rws_engineer_name, rws_engineer_designation, rws_engineer_phone, "
+                + "rws_aee_name, rws_aee_phone, rws_ee_name, rws_ee_phone, ?, NOW() "
                 + "FROM pdo_village_data_new WHERE pdo_gram_panchayat_code = ?";
 
         PreparedStatement histStmt = conn.prepareStatement(historySql);
@@ -155,7 +188,9 @@ public class VillageMasterServlet extends HttpServlet {
         String updateSql
                 = "UPDATE pdo_village_data_new SET "
                 + "pdo_pdo_officer = ?, pdo_pdo_no1 = ?, "
-                + "pdo_eo_officer = ?, pdo_eo_no1 = ? "
+                + "pdo_eo_officer = ?, pdo_eo_no1 = ?, "
+                + "rws_engineer_name = ?, rws_engineer_designation = ?, rws_engineer_phone = ?, "
+                + "rws_aee_name = ?, rws_aee_phone = ?, rws_ee_name = ?, rws_ee_phone = ? "
                 + "WHERE pdo_gram_panchayat_code = ?";
 
         PreparedStatement updStmt = conn.prepareStatement(updateSql);
@@ -163,7 +198,14 @@ public class VillageMasterServlet extends HttpServlet {
         updStmt.setString(2, pdoNo);
         updStmt.setString(3, eoName);
         updStmt.setString(4, eoNo);
-        updStmt.setString(5, gpCode);
+        updStmt.setString(5, rwsEngineerName.trim());
+        updStmt.setString(6, rwsEngineerDesignation.trim().toUpperCase());
+        updStmt.setString(7, rwsEngineerNo.trim());
+        updStmt.setString(8, rwsAeeName.trim());
+        updStmt.setString(9, rwsAeeNo.trim());
+        updStmt.setString(10, rwsEeName.trim());
+        updStmt.setString(11, rwsEeNo.trim());
+        updStmt.setString(12, gpCode);
         updStmt.executeUpdate();
         updStmt.close();
 
@@ -182,6 +224,10 @@ public class VillageMasterServlet extends HttpServlet {
         } finally {
             conn.setAutoCommit(previousAutoCommit);
         }
+    }
+
+    private boolean validOptionalMobile(String mobile) {
+        return mobile == null || mobile.trim().isEmpty() || mobile.trim().matches("[0-9]{10}");
     }
 
     private void syncOfficerAccount(Connection conn, String oldMobile, String name, String mobile,

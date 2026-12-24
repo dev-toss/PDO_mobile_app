@@ -16,11 +16,11 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 public class OfficerAuthFilter implements Filter {
-    private static final Map<String, String> DASHBOARD_ROLES = new java.util.HashMap<String, String>();
+    private static final Map<String, Set<String>> DASHBOARD_ROLES = new java.util.HashMap<String, Set<String>>();
     static {
-        DASHBOARD_ROLES.put("/pdodashboard.html", "PDO");
-        DASHBOARD_ROLES.put("/eodashboard.html", "EO");
-        DASHBOARD_ROLES.put("/ceodashboard.html", "CEO");
+        DASHBOARD_ROLES.put("/pdodashboard.html", set("PDO", "AE", "JE"));
+        DASHBOARD_ROLES.put("/eodashboard.html", set("EO", "AEE"));
+        DASHBOARD_ROLES.put("/ceodashboard.html", set("CEO", "EE"));
     }
 
     @Override public void init(FilterConfig config) {}
@@ -33,10 +33,10 @@ public class OfficerAuthFilter implements Filter {
         HttpServletResponse resp = (HttpServletResponse) response;
         String path = http.getRequestURI().substring(http.getContextPath().length());
         String role = OfficerAuthServlet.sessionRole(http);
-        String requiredRole = DASHBOARD_ROLES.get(path);
+        Set<String> requiredRoles = DASHBOARD_ROLES.get(path);
 
-        if (requiredRole != null) {
-            if (role != null && !requiredRole.equals(role)) {
+        if (requiredRoles != null) {
+            if (role != null && !requiredRoles.contains(role)) {
                 String target = OfficerAuthServlet.dashboardPath(role);
                 resp.sendRedirect(http.getContextPath() + "/" + target);
                 return;
@@ -72,10 +72,14 @@ public class OfficerAuthFilter implements Filter {
         if ("sp_fetchdropdowns".equals(name) || "sp_ticket_history".equals(name)) return true;
         switch (role) {
             case "PDO":
+            case "AE":
+            case "JE":
                 return set("sp_data_pdo_rtm", "sp_data_pdo_fetch").contains(name);
             case "EO":
+            case "AEE":
                 return set("sp_data_eo_rtm", "sp_data_eo_fetch").contains(name);
             case "CEO":
+            case "EE":
                 return set("sp_data_ceo_rtm", "sp_data_ceo_fetch",
                         "sp_fetchdropdownscascade").contains(name);
             default:

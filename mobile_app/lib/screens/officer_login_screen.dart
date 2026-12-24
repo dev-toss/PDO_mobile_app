@@ -7,7 +7,16 @@ import '../app_config.dart';
 import 'portal_screen.dart';
 
 const _officerChannel = MethodChannel('pdo.crm/file_picker');
-const _roles = ['PDO', 'EO', 'CEO'];
+const _roles = ['PDO', 'EO', 'CEO', 'AE', 'JE', 'AEE', 'EE'];
+const _roleLabels = <String, String>{
+  'PDO': 'PDO',
+  'EO': 'EO',
+  'CEO': 'CEO',
+  'AE': 'AE',
+  'JE': 'JE',
+  'AEE': 'AEE',
+  'EE': 'EE',
+};
 
 class OfficerLoginScreen extends StatefulWidget {
   const OfficerLoginScreen({
@@ -83,6 +92,9 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
     'PDO' => AppConfig.pdoDashboardUri,
     'EO' => AppConfig.eoDashboardUri,
     'CEO' => AppConfig.ceoDashboardUri,
+    'AE' || 'JE' => AppConfig.pdoDashboardUri,
+    'AEE' => AppConfig.eoDashboardUri,
+    'EE' => AppConfig.ceoDashboardUri,
     _ => null,
   };
 
@@ -211,27 +223,27 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
                           style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          children: [
+                        DropdownButtonFormField<String>(
+                          initialValue: _role,
+                          decoration: InputDecoration(
+                            labelText: tr('Role', 'Role'),
+                          ),
+                          items: [
                             for (final role in _roles)
-                              ChoiceChip(
-                                label: Text(
-                                  widget.kannada
-                                      ? {
-                                          'PDO': 'ಪಿಡಿಒ',
-                                          'EO': 'ಇಒ',
-                                          'CEO': 'ಸಿಇಒ',
-                                        }[role]!
-                                      : role,
-                                ),
-                                selected: _role == role,
-                                onSelected: (_) => setState(() {
-                                  _role = role;
-                                  _error = null;
-                                }),
+                              DropdownMenuItem<String>(
+                                value: role,
+                                child: Text(_roleLabels[role]!),
                               ),
                           ],
+                          onChanged: _busy
+                              ? null
+                              : (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _role = value;
+                                    _error = null;
+                                  });
+                                },
                         ),
                         const SizedBox(height: 12),
                         TextField(

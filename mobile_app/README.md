@@ -1,77 +1,55 @@
-# Karnataka PDO CRM mobile app
+# Gramaphone Chitradurga — Android app
 
-Android-only Flutter app. Citizens can register a complaint and check its
-status in the live citizen portal. Officer sign-in is native to the APK; after
-sign-in, the existing officer dashboard opens in a full-screen WebView.
+For the complaint lifecycle, account management, database contracts and Tomcat deployment, start with the [project README](../README.md). This guide covers running and packaging the Flutter app.
 
-Citizen complaints in the mobile deployment go directly to the mapped PDO.
-If the direct-routing migration was previously applied, run
-The mobile deployment uses the direct-routing migration in the database folder.
-after it. Fresh installations only need the intake and account migrations.
+## Run on a device
 
-For the Android mobile citizen flow, apply
-[`pdo_evidence_audit_migration.sql`](../db/pdo_evidence_audit_migration.sql)
-before [`citizen_direct_routing_migration.sql`](../db/citizen_direct_routing_migration.sql).
-PDOs save the before photo while the ticket remains in progress, then later
-submit the after photo and remarks to send the ticket directly to EO.
-
-The citizen portal supports phone-number/password accounts. Applying
-`../db/citizen_accounts_migration.sql` is required before deploying the updated
-citizen servlet. Signed-in citizens can view complaints linked to their account.
-Older complaints are not automatically linked by phone number. Phone ownership and
-password recovery are not verified while SMS OTP is disabled. Use Secure
-session cookies on the HTTPS server.
-
-## Run
+From this directory, with Flutter, the Android SDK and JDK 17 configured:
 
 ```powershell
+flutter doctor
 flutter pub get
-flutter run
+flutter devices
+flutter run -d <device-id>
 ```
 
-For live Flutter UI changes on the connected phone, open this workspace in VS
-Code, select the phone from the device picker, then press **F5** and choose
-**PDO CRM (hot reload)**. Saving Dart files applies hot reload to the running
-debug app; no repeated APK build or install is needed. Hot reload applies to
-Dart changes. Native Android changes still require a rebuild, and changes to
-the hosted CRM HTML should be deployed to the web server and reloaded in the
-WebView.
+If Flutter reports pending Android SDK licenses, run `flutter doctor --android-licenses`. In VS Code, select the phone and launch **PDO CRM (hot reload)**. Dart changes can hot reload; changes to Kotlin or Android configuration require a rebuild. Hosted HTML, servlet and SQL changes must be deployed to the server and verified in a freshly opened WebView.
 
-Citizen and dashboard pages open at their configured URLs without appending a
-username or user ID. To change a URL, use `--dart-define` with
-`CITIZEN_PORTAL_WEB_URL`,
-`CEO_DASHBOARD_WEB_URL`, `EO_DASHBOARD_WEB_URL`,
-or `PDO_DASHBOARD_WEB_URL`. The
-Android WebView supports file selection for CRM upload forms. All portals default
-to `https://vbot.samparkccs.in:8553/pdomobile/`. Overrides must also use HTTPS.
+The officer sign-in role selector is a dropdown with separate `PDO`, `EO`, `CEO`,
+`AE`, `JE`, `AEE` and `EE` choices. AE and JE open the PDO dashboard family,
+AEE opens the EO dashboard family, and EE opens the CEO monitoring family. The
+existing PDO, EO and CEO destinations remain unchanged.
 
-Officer sign-in uses the mobile deployment's `officer_account_master`. The dashboard role mapping is
-PDO=36, EO=37, and CEO=38. The existing CRM encryption password is
-read from `officer.auth.password` in local `src/java/db.properties`; that
-file is git-ignored and packaged as protected `WEB-INF/classes/db.properties`
-in the WAR. Keep it out of source control and the APK. The APK stores the
-server session cookie so officer sign-in survives app restarts; logout clears
-it, and Android backup is disabled so reinstall/clear-data removes it. Browser
-dashboards remain directly accessible as before; authenticated APK sessions
-are role-checked by the server.
+## Build and deliver a release APK
 
-For the showcase accounts only, `../db/showcase_officer_mobile.sql` fills a
-blank `u_mobile` with the shared demo number `9520669947`. Do not use that
-shared number for client production accounts; replace it with each officer's
-matching CRM mobile number so dashboard queues remain correctly scoped.
-
-The showcase officer seed script is `../db/provision_showcase_officers.sql`.
-It creates PDO and EO accounts from enabled village-master phone
-mappings, cloning the existing per-role demo password ciphertext. It also
-changes the four named demo accounts to use their mobile as login ID. The
-CEO's account comes from the existing demo row because CEO is not in the GP
-master. This shared-password script is for showcase data only; production
-accounts require individually provisioned passwords.
-
-## Android setup
-
-Accept Android SDK licenses if Flutter reports they are pending:
+Run from this directory:
 
 ```powershell
-flutter doctor --android-licenses
+flutter build apk --release
+New-Item -ItemType Directory -Force ../Downloads | Out-Null
+Copy-Item build/app/outputs/flutter-apk/app-release.apk ../Downloads/Gramaphone-Chitradurga-release.apk -Force
 ```
+
+The package ID is `com.pdo.pdo_crm_mobile`. The current [Gradle configuration](android/app/build.gradle.kts) uses debug signing even for `--release`; configure the intended production signing key before distributing production builds. To update a compatible connected installation without clearing its data:
+
+```powershell
+adb devices
+adb -s <device-id> install -r ../Downloads/Gramaphone-Chitradurga-release.apk
+adb -s <device-id> shell am start -n com.pdo.pdo_crm_mobile/.MainActivity
+```
+
+Use the ADB serial shown by `adb devices`. If the installed APK has a different signature, do not uninstall it just to retry an update: uninstalling clears local data. Use an APK signed with the matching key for an in-place update.
+
+## Configure the backend
+
+[AppConfig](lib/app_config.dart) supplies HTTPS URLs under `/pdomobile`. Use `--dart-define=NAME=value` on `flutter run` or `flutter build apk` for another deployment. Keep auth and dashboards on the same HTTPS origin and application context so the WebView receives the correct session cookie.
+
+| Build-time setting | Default path under `/pdomobile` |
+| --- | --- |
+| `CITIZEN_PORTAL_WEB_URL` | `/citizen.html` |
+| `OFFICER_AUTH_URL` | `/officer-auth` |
+| `PDO_DASHBOARD_WEB_URL` | `/pdodashboard.html` |
+| `EO_DASHBOARD_WEB_URL` | `/eodashboard.html` |
+| `CEO_DASHBOARD_WEB_URL` | `/ceodashboard.html` |
+
+Officer credentials are verified on the server. The app checks its saved session before opening a dashboard, and logout returns to native officer sign-in. Do not put database or officer secrets in Dart definitions or the APK. Android backup is disabled for app data.
