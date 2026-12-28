@@ -12,7 +12,7 @@ See the staged implementation plan in [RWS_IMPLEMENTATION_PLAN.md](RWS_IMPLEMENT
 
 ### 1. Citizen registers a complaint
 
-1. Choose English or Kannada on the app home screen, then open Citizen Services. Sign in or create an account with a mobile number and password. SMS OTP and self-service password recovery are not enabled for citizens.
+1. Choose English or Kannada on the app home screen. The app title switches to the selected language. Open Citizen Services to sign in or create an account with a mobile number and password. The login page goes straight to the form; SMS OTP and self-service password recovery remain disabled for citizens.
 2. Enter or confirm the citizen name and mobile number, select the Taluka, Gram Panchayat and category, and describe the complaint in up to **300 words**. The options shown in the selected language must submit the original routing values, not translated display labels.
 3. Optionally take or upload photos and record one voice note of up to **60 seconds** in the app. Preview or remove attachments before submitting. The total limit is four attachments; individual photos must be at most **200 KiB (204,800 bytes)** after compression. The form also enforces the general attachment limits of 10 MB per file and 20 MB total.
 4. The server creates one ticket and routes it directly to the PDO mapped to the selected Gram Panchayat. In the same creation transaction it records a reference for the mapped EO and a CEO oversight reference. There is no Nodal assignment step. Attachments are saved after ticket creation: a warning can mean the ticket exists but some evidence did not save. Check **My complaints** before submitting again.

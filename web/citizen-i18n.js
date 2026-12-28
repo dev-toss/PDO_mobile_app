@@ -9,7 +9,6 @@ const citizenKannada = {
   "Could not reopen the complaint.": "ದೂರನ್ನು ಮತ್ತೆ ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
   "Gramaphone Chitradurga · Citizen Services": "ಗ್ರಾಮಫೋನ್ ಚಿತ್ರದುರ್ಗ · ನಾಗರಿಕ ಸೇವೆಗಳು",
   "Citizen account": "ನಾಗರಿಕ ಖಾತೆ",
-  "Use your mobile number and password to sign in or create an account. Phone ownership is not verified because SMS OTP is not enabled. Password recovery requires support.": "ಪ್ರವೇಶಿಸಲು ಅಥವಾ ಖಾತೆ ತೆರೆಯಲು ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ. ಎಸ್‌ಎಂಎಸ್ OTP ಸಕ್ರಿಯವಾಗಿಲ್ಲ; ಮೊಬೈಲ್ ಮಾಲೀಕತ್ವ ಪರಿಶೀಲನೆಯಾಗುವುದಿಲ್ಲ. ಪಾಸ್‌ವರ್ಡ್ ಮರುಪಡೆಯಲು ಸಹಾಯವನ್ನು ಸಂಪರ್ಕಿಸಿ.",
   "Your name": "ನಿಮ್ಮ ಹೆಸರು",
   "Mobile number": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
   "Password": "ಪಾಸ್‌ವರ್ಡ್",

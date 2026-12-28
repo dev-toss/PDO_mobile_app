@@ -31,5 +31,15 @@ void main() {
     expect(find.text('Gramaphone Chitradurga'), findsOneWidget);
     expect(find.text('I am a citizen'), findsOneWidget);
     expect(find.text('I am officer/employee'), findsOneWidget);
+
+    await tester.tap(find.text('ಕನ್ನಡ'));
+    await tester.pump();
+    expect(find.text('ಗ್ರಾಮಫೋನ್ ಚಿತ್ರದುರ್ಗ'), findsOneWidget);
+    expect(find.text('Gramaphone Chitradurga'), findsNothing);
+
+    await tester.tap(find.text('English'));
+    await tester.pump();
+    expect(find.text('Gramaphone Chitradurga'), findsOneWidget);
+    expect(find.text('ಗ್ರಾಮಫೋನ್ ಚಿತ್ರದುರ್ಗ'), findsNothing);
   });
 }

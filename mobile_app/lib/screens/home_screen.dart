@@ -82,7 +82,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 14),
                             Text(
-                              'Gramaphone Chitradurga',
+                              kannada
+                                  ? 'ಗ್ರಾಮಫೋನ್ ಚಿತ್ರದುರ್ಗ'
+                                  : 'Gramaphone Chitradurga',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: foreground,
@@ -98,7 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               textAlign: TextAlign.center,
                               style: TextStyle(color: foreground, fontSize: 14),
                             ),
-                             const SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: scheme.secondary,
