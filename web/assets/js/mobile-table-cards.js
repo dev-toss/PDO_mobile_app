@@ -3,29 +3,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const body = document.getElementById('tableBody');
   if (!table || !body) return;
 
-  const style = document.createElement('style');
-  style.textContent = `
-    #mobileComplaintCards { display: none; }
-    .mobile-complaint-card { margin: 4px 0; border: 1px solid #dbe3ee; border-radius: 9px; background: #f8fafc; overflow: hidden; box-shadow: 0 1px 4px rgba(15,23,42,.04); }
-    .mobile-complaint-card[open] { border-color: #1867ef; }
-    .mobile-complaint-card summary { display: flex; align-items: center; gap: 6px; padding: 8px 10px; cursor: pointer; list-style: none; }
-    .mobile-complaint-card summary::-webkit-details-marker { display: none; }
-    .mobile-card-heading { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
-    .mobile-card-ticket { color: #0f4fa8; font-weight: 750; overflow-wrap: anywhere; }
-    .mobile-card-date { color: #6b7280; font-size: .78rem; }
-    .mobile-card-details { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 0 10px 8px; border-top: 1px solid #dbe3ee; }
-    .mobile-card-field { padding-top: 4px; }
-    .mobile-card-label { display: block; color: #6b7280; font-size: .68rem; font-weight: 700; margin-bottom: 1px; }
-    .mobile-card-value { overflow-wrap: anywhere; white-space: normal; line-height: 1.2; font-size: .9rem; }
-    .mobile-card-menu { flex: 0 0 auto; }
-    @media (max-width: 640px) {
-      #dataTable { display: none !important; }
-      html.mobile-menu-opening #dataTable { display: table !important; }
-      #mobileComplaintCards { display: block; }
-    }
-  `;
-  document.head.appendChild(style);
-
   const cards = document.createElement('div');
   cards.id = 'mobileComplaintCards';
   table.insertAdjacentElement('afterend', cards);
@@ -41,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const dateIndex = headers.findIndex((header) => /date|created/i.test(header));
       const details = document.createElement('details');
       details.className = 'mobile-complaint-card';
+      details.classList.toggle('row-breach', row.classList.contains('row-breach'));
       const summary = document.createElement('summary');
       const heading = document.createElement('span');
       heading.className = 'mobile-card-heading';
@@ -76,24 +54,9 @@ document.addEventListener('DOMContentLoaded', () => {
             activeMobileMenu = null;
             return;
           }
-          const previousDisplay = table.style.display;
-          document.documentElement.classList.add('mobile-menu-opening');
-          table.style.display = 'table';
-          originalMenu.click();
-          document.documentElement.classList.remove('mobile-menu-opening');
-          table.style.display = previousDisplay;
+          // Keep the row's existing action handler, anchored to the visible card.
+          $(originalMenu).trigger('click', [menu]);
           activeMobileMenu = menu;
-          if (ticketMenu && ticketMenu.classList.contains('open')) {
-            const menuRect = ticketMenu.getBoundingClientRect();
-            const margin = 8;
-            const maxLeft = Math.max(margin, window.innerWidth - menuRect.width - margin);
-            if (menuRect.right > window.innerWidth - margin) {
-              ticketMenu.style.left = `${maxLeft + window.scrollX}px`;
-            }
-            if (menuRect.left < margin) {
-              ticketMenu.style.left = `${margin + window.scrollX}px`;
-            }
-          }
         });
         summary.appendChild(menu);
       }

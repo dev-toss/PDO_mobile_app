@@ -5,31 +5,13 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Citizen Complaint | Karnataka PDO CRM</title>
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-        <script src="photo-compression.js"></script>
+        <script src="assets/js/photo-compression.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
-        <script src="citizen-i18n.js"></script>
-        <script src="citizen-i18n-options.js"></script>
+        <script src="assets/js/citizen-i18n.js"></script>
+        <script src="assets/js/citizen-i18n-options.js"></script>
+        <link rel="stylesheet" href="assets/css/gramaphone-theme.css">
         <style>
-            :root {
-                --primary: #431447;
-                --gold: #ffb91b;
-                --ink: #301737;
-                --muted: #665866;
-                --border: #e2d7c6;
-                --panel: #fff;
-                --background: #faf6eb;
-                --danger: #b42318;
-                --success: #45652c;
-            }
-            * { box-sizing: border-box; }
-            body {
-                margin: 0;
-                background: var(--background);
-                color: var(--ink);
-                font-family: "Segoe UI", Roboto, "Noto Sans Kannada", Arial, sans-serif;
-            }
             header {
-                padding: 18px 22px;
                 color: #fff;
                 background: var(--primary);
                 border-bottom: 4px solid var(--gold);
@@ -37,14 +19,7 @@
                 font-weight: 700;
             }
             main { max-width: 760px; margin: 28px auto; padding: 0 16px 36px; }
-            .card {
-                background: var(--panel);
-                border: 1px solid var(--border);
-                border-radius: 12px;
-                padding: 22px;
-                margin-bottom: 18px;
-                box-shadow: 0 5px 18px rgba(15, 23, 42, .05);
-            }
+            .card { padding: 22px; margin-bottom: 18px; }
             h1, h2 { margin: 0 0 8px; }
             h1 { font-size: 1.35rem; }
             h2 { font-size: 1.1rem; }
@@ -53,14 +28,9 @@
             .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
             .wide { grid-column: 1 / -1; }
             label { font-size: .85rem; font-weight: 650; }
-            label.required::after { content: " *"; color: var(--danger); }
-            input, select, textarea {
-                width: 100%; min-width: 0; padding: 11px 12px;
-                border: 1px solid var(--border); border-radius: 7px;
-                background: #fff; color: var(--ink); font: inherit;
-            }
+            label.required::after { content: " *"; }
+            input, select, textarea { width: 100%; font-size: 1rem; }
             textarea { min-height: 112px; resize: vertical; }
-            input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); border-color: var(--primary); }
             button {
                 border: 0; border-radius: 7px; padding: 11px 16px;
                 background: var(--primary); color: white; font: inherit;
@@ -69,12 +39,12 @@
             button:disabled { opacity: .6; cursor: wait; }
             .hint { margin: 0; font-size: .8rem; color: var(--muted); }
             .notice { margin-top: 14px; padding: 12px; border-radius: 7px; display: none; line-height: 1.5; }
-            .notice.error { display: block; color: var(--danger); background: #fef3f2; }
-            .notice.success { display: block; color: var(--success); background: #eef5e6; }
+            .notice.error { display: block; color: var(--danger); background: var(--danger-soft); }
+            .notice.success { display: block; color: var(--success); background: var(--success-soft); }
             .credential { display: block; padding: 10px; margin: 5px 0; border-radius: 5px; background: #fff; color: var(--ink); overflow-wrap: anywhere; font-family: monospace; }
             .history-item { padding: 14px 0; border-top: 1px solid var(--border); }
             .history-item:first-child { border-top: 0; }
-            .inline-button { margin-top: 8px; }
+            .inline-button { margin-top: 8px; color: var(--primary); background: var(--panel); border: 1px solid var(--primary); }
             @media (max-width: 560px) {
                 main { margin-top: 16px; }
                 .card { padding: 17px; }
@@ -131,8 +101,10 @@
             #menu [aria-current="page"] { color: var(--gold); font-weight: 700; }
             #menu [aria-current="page"] svg { stroke-width: 2.4; }
             #menu [aria-current="page"] .new-icon { outline: 3px solid var(--panel); }
-            .counts div { background: var(--background); border-radius: 8px; }
-            .counts strong { display: block; font-size: 1.6rem; }
+            .counts div { background: var(--primary-soft); border-radius: 8px; color: var(--primary); }
+            .counts div:nth-child(2) { background: var(--success-soft); color: var(--success); }
+            .counts div:nth-child(3) { background: var(--gold-soft); color: var(--pending); }
+            .counts strong { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
             .ticket { display: block; width: 100%; margin-top: 8px; text-align: left; }
             .card { overflow-wrap: anywhere; }
             @media (max-width: 480px) {
@@ -143,7 +115,7 @@
             }
         </style>
     </head>
-    <body class="logged-out">
+    <body class="citizen logged-out">
         <header data-i18n="Gramaphone Chitradurga · Citizen Services">Gramaphone Chitradurga · Citizen Services</header>
         <main>
             <section id="loginCard" class="card">

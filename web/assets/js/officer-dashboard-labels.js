@@ -56,6 +56,18 @@
         return aliases[current] || current;
     }
 
+    // Presentation only: filter and route on the original procedure values.
+    function stageBadgeClass(value) {
+        var text = normalized(value).replace(/_/g, " ");
+        if (/reject|escalat|overdue/.test(text)) return "badge-rejected";
+        if (/review|submitted|resolved reworked/.test(text)) return "badge-review";
+        if (/reopen|rework|returned/.test(text)) return "badge-rework";
+        if (/closed|approved|resolved/.test(text)) return "badge-resolved";
+        if (/accepted|resolution pending|in progress|^(pdo|ae|je|ae\/je)$/.test(text)) return "badge-progress";
+        if (/pending|received|assigned|awaiting/.test(text)) return "badge-pending";
+        return "badge-review";
+    }
+
     function columnLabel(column, rows, overrideRole) {
         var useRwsLabels = isRwsRole(overrideRole) || isRwsRole(role)
                 || (rows && rows.length && rows.every(isRws));
@@ -159,6 +171,7 @@
         isRwsRole: function () { return isRwsRole(role); },
         reviewOfficerLabel: function () { return role === "AEE" ? "AEE" : "EO"; },
         stage: stage,
+        stageBadgeClass: stageBadgeClass,
         columnLabel: columnLabel
     };
 }(window));

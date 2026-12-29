@@ -7,27 +7,27 @@ dialog#historyModalOverlay {
     padding: 0;
     border: 0;
     border-radius: 12px;
-    background: white;
-    color: #301737;
+    background: var(--panel);
+    color: var(--ink);
     overflow: hidden;
     overflow-wrap: anywhere;
-    font: 14px/1.35 "Segoe UI", "Noto Sans Kannada", sans-serif;
+    font: 14px/1.35 var(--font);
 }
 dialog#historyModalOverlay[open] { display: flex; flex-direction: column; }
-#historyModalOverlay::backdrop { background: rgb(25 10 30 / 55%); }
+#historyModalOverlay::backdrop { background: var(--overlay); }
 #historyModalOverlay .history-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     padding: 4px 10px 4px 14px;
-    background: #431447;
+    background: var(--primary);
     color: white;
 }
 #btnCloseHistory {
     flex: none;
     background: transparent;
-    color: #ffcf63;
+    color: var(--gold);
     border: none;
     padding: 10px 6px;
     font: inherit;
@@ -40,7 +40,7 @@ dialog#historyModalOverlay[open] { display: flex; flex-direction: column; }
     padding: 8px 14px;
 }
 #historyModalOverlay .history-created, #historyModalOverlay .history-meta {
-    color: #645969;
+    color: var(--muted);
     font-size: 13px;
 }
 #historyModalOverlay ol { list-style: none; margin: 0; padding: 0; }
@@ -50,14 +50,14 @@ dialog#historyModalOverlay[open] { display: flex; flex-direction: column; }
     padding: 6px 0 6px 14px;
     white-space: pre-line;
 }
-#historyModalOverlay li + li { border-top: 1px solid #eee7ee; }
+#historyModalOverlay li + li { border-top: 1px solid var(--border); }
 #historyModalOverlay li:not(:last-child)::after {
     content: "";
     position: absolute;
     left: 0;
     top: 16px;
     height: 100%;
-    border-left: 1px solid #d6c9da;
+    border-left: 1px solid var(--control-border);
 }
 #historyModalOverlay li::before {
     content: "";
@@ -66,9 +66,9 @@ dialog#historyModalOverlay[open] { display: flex; flex-direction: column; }
     top: 11px;
     width: 9px;
     height: 9px;
-    background: #79547e;
+    background: var(--primary-hover);
     border-radius: 50%;
     z-index: 1;
 }
-#historyModalOverlay li:first-child::before { background: #ffb91b; }
+#historyModalOverlay li:first-child::before { background: var(--gold); }
 #historyModalOverlay li b { font-weight: 600; }

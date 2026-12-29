@@ -1,0 +1,167 @@
+/* Shared by the citizen portal, officer dashboards and administration pages. */
+:root {
+    --primary: #431447;
+    --primary-hover: #612760;
+    --primary-soft: #f4edf5;
+    --gold: #ffb91b;
+    --gold-soft: #fff4d3;
+    --background: #faf6eb;
+    --panel: #fff;
+    --ink: #301737;
+    --muted: #665866;
+    --border: #e2d7c6;
+    --control-border: #c7b9c7;
+    --shadow: 0 3px 12px rgb(67 20 71 / 6%);
+    --danger: #b42318;
+    --danger-soft: #fff0ee;
+    --success: #326238;
+    --success-soft: #eaf5e8;
+    --pending: #784700;
+    --progress: #14558a;
+    --progress-soft: #e7f2ff;
+    --rework: #993f0d;
+    --rework-soft: #ffeadb;
+    --font: "Segoe UI", Roboto, "Noto Sans Kannada", Arial, sans-serif;
+    --overlay: rgb(33 10 36 / 55%);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: var(--font);
+    background: var(--background);
+    color: var(--ink);
+    accent-color: var(--primary);
+}
+button, input, select, textarea { font-family: inherit; }
+button, select { cursor: pointer; }
+button:disabled, select:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.page-title, .modal-header {
+    padding: 14px 18px;
+    background: var(--primary);
+    color: var(--panel);
+    border-bottom: 3px solid var(--gold);
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.page-title {
+    margin: 0 0 16px;
+    font-size: clamp(1.1rem, 2vw, 1.35rem);
+    border-radius: 12px;
+}
+body > .page-wrap > .page-title, .citizen > header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+}
+body > .page-wrap > .page-title::before, .citizen > header::before {
+    content: "";
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: white url("../images/gramaphone.jpeg") center / 126% no-repeat;
+}
+.panel, .card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    background: var(--panel);
+}
+.field label { color: var(--muted); font-weight: 600; }
+.field input:where(:not([type=checkbox], [type=radio])), .field select, textarea, .multiselect-btn {
+    background: var(--panel);
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    color: var(--ink);
+    min-width: 0;
+}
+.field input:focus, .field select:focus, textarea:focus, .multiselect-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+}
+.field input:is([readonly], :disabled):not([type=checkbox]), .field select:disabled,
+textarea:is([readonly], :disabled) {
+    border-color: var(--border);
+    color: var(--muted);
+    background: var(--background);
+}
+.field label.required::after, .required-mark { color: var(--danger); }
+
+.btn-primary, .btn-upload, .btn-outline, .btn-success, .btn-approve, .btn-reject {
+    border-radius: 8px;
+    font-weight: 650;
+    border: 1px solid transparent;
+}
+.btn-primary, .btn-upload { background: var(--primary); color: var(--panel); }
+.btn-primary:enabled:hover, .btn-upload:enabled:hover { background: var(--primary-hover); }
+.btn-outline { background: var(--panel); color: var(--primary); border-color: var(--primary); }
+.btn-outline:enabled:hover { background: var(--primary-soft); }
+.btn-success, .btn-approve { background: var(--success); color: var(--panel); }
+.btn-reject { background: var(--danger); color: var(--panel); }
+.btn-success:enabled:hover, .btn-approve:enabled:hover, .btn-reject:enabled:hover { filter: brightness(.9); }
+
+.data-table { background: var(--panel); color: var(--ink); }
+.data-table thead th {
+    background: var(--primary);
+    color: var(--panel);
+    padding: 12px 14px;
+    font-size: .83rem;
+    font-weight: 650;
+}
+.data-table thead th:hover { background: var(--primary-hover); }
+.data-table tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); }
+.data-table tbody tr:nth-child(even) { background: #fdfbf6; }
+.data-table tbody tr:hover { background: var(--gold-soft); }
+.pagination { color: var(--muted); font-size: .85rem; }
+.pagination button, .pagination select {
+    color: var(--primary);
+    background: var(--panel);
+    border: 1px solid var(--control-border);
+    border-radius: 7px;
+    padding: 6px 8px;
+}
+.pagination button:enabled:hover { background: var(--gold-soft); border-color: var(--gold); }
+.pagination button:disabled { opacity: .5; }
+
+.loading-bar { display: none; height: 3px; overflow: hidden; background: var(--gold-soft); }
+.loading-bar.active { display: block; }
+.loading-bar span { display: block; height: 100%; width: 40%; background: var(--gold); animation: loadbar 1s infinite linear; }
+@keyframes loadbar { from { margin-left: -40%; } to { margin-left: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+    .loading-bar span { animation: none; width: 100%; }
+}
+.empty-state { padding: 48px 12px; text-align: center; color: var(--muted); }
+
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: var(--overlay);
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+    background: var(--panel);
+    border-radius: 14px;
+    box-shadow: 0 16px 50px rgb(30 8 32 / 22%);
+    overflow-wrap: anywhere;
+}
+.modal-header { font-size: 1.05rem; }
+.ticket-chip {
+    color: var(--primary);
+    background: var(--gold);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: .8rem;
+    font-weight: 700;
+}
+.modal-footer { padding: 12px 16px; border-top: 1px solid var(--border); }

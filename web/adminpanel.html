@@ -6,514 +6,366 @@
     <title>Officer Account Master</title>
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <style>
-      body {
-        font-family:
-          Segoe UI,
-          Arial,
-          sans-serif;
-        margin: 0;
-        background: #faf6eb;
-        color: #301737;
-        height: 100vh;
-        overflow: hidden;
-      }
-
       .admin-shell {
         display: flex;
-        height: 100vh;
-        min-height: 0;
-      }
-
-      .sidebar {
-        position: relative;
-        width: 240px;
-        background: #431447;
-        color: #fff;
-        padding: 16px 10px;
-        transition: width 0.2s;
-        flex-shrink: 0;
-        overflow: hidden;
-      }
-
-      .sidebar.collapsed {
-        width: 64px;
-        box-sizing: border-box;
-      }
-
-      .sidebar.collapsed h2 {
-        display: none;
-      }
-
-      .sidebar.collapsed .toggle {
-        width: 100%;
-        margin-left: 0;
-      }
-
-      .sidebar h2 {
-        font-size: 1.1rem;
-        position: absolute;
-        top: 27px;
-        left: 10px;
-        margin: 0;
-        white-space: nowrap;
-        overflow: hidden;
-      }
-
-      .sidebar button,
-      .sidebar a {
-        display: flex;
-        width: 100%;
-        align-items: center;
-        gap: 10px;
-        border: 0;
-        background: transparent;
-        color: #fff;
-        text-decoration: none;
-        padding: 11px 10px;
-        border-radius: 7px;
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
-        white-space: nowrap;
-        overflow: hidden;
-      }
-
-      .sidebar button:hover,
-      .sidebar a:hover,
-      .sidebar a.active {
-        background: rgba(255, 255, 255, 0.18);
-      }
-
-      .sidebar .toggle {
-        justify-content: center;
-        width: auto;
-        margin-bottom: 10px;
-      }
-
-      .admin-main {
-        flex: 1;
-        min-width: 0;
-        min-height: 0;
-        overflow-y: auto;
-        overflow-x: hidden;
-      }
-
-      .wrap {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 16px;
-      }
-
-      .panel {
-        background: #fff;
-        border: 1px solid #e2d7c6;
-        border-radius: 12px;
-        padding: 18px;
-        margin-bottom: 16px;
-      }
-
-      h1 {
-        color: #431447;
-        margin-top: 0;
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 12px;
-      }
-
-      .field {
-        display: flex;
         flex-direction: column;
-        gap: 5px;
-      }
-
-      .field label {
-        font-weight: 700;
-        font-size: 0.85rem;
-      }
-
-      .field input,
-      .field select {
-        padding: 10px;
-        border: 1px solid #d7c9da;
-        border-radius: 7px;
-        font: inherit;
-      }
-
-      .actions {
-        display: flex;
-        gap: 8px;
-        align-items: end;
-      }
-
-      .btn {
-        border: 0;
-        border-radius: 7px;
-        padding: 8px 11px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-
-      .primary {
-        background: #431447;
-        color: #fff;
-      }
-
-      .muted {
-        color: #665866;
-      }
-
-      .notice {
-        margin-top: 10px;
-        padding: 10px;
-        border-radius: 7px;
-        display: none;
-      }
-
-      .error {
-        display: block;
-        background: #fef3f2;
-        color: #b42318;
-      }
-
-      .success {
-        display: block;
-        background: #eef5e6;
-        color: #45652c;
-      }
-
-      .table-wrap {
-        overflow: auto;
-      }
-
-      .pagination {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 12px;
-        flex-wrap: wrap;
-        padding-top: 14px;
-        color: #665866;
-        font-size: 0.88rem;
-      }
-
-      .pagination select,
-      .pagination button {
-        border: 1px solid #d7c9da;
-        border-radius: 7px;
-        background: #fff;
-        padding: 7px 10px;
-        font: inherit;
-      }
-
-      .pagination button {
-        cursor: pointer;
-        font-weight: 700;
-      }
-
-      .pagination button:disabled {
-        cursor: not-allowed;
-        opacity: 0.45;
-      }
-
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 900px;
-      }
-
-      th,
-      td {
-        padding: 10px;
-        border-bottom: 1px solid #e2d7c6;
-        text-align: left;
-        vertical-align: top;
-      }
-
-      th {
-        background: #431447;
-        color: #fff;
-      }
-
-      .list-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: end;
-        gap: 14px;
-        flex-wrap: wrap;
-        margin-bottom: 14px;
-      }
-
-      .list-header h2 {
-        margin: 0;
-        color: #431447;
-      }
-
-      .list-filters {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        align-items: end;
-      }
-
-      .list-filters .field {
-        min-width: 150px;
-      }
-
-      .row-input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 7px;
-        border: 1px solid #d7c9da;
-        border-radius: 5px;
-      }
-
-      .password {
-        font-family: monospace;
-      }
-
-      .password-cell {
-        display: flex;
-        gap: 4px;
-      }
-
-      .eye-btn {
-        padding: 6px 8px;
-      }
-
-      .row-actions {
-        display: flex;
-        gap: 5px;
-        flex-wrap: wrap;
-      }
-
-      .small {
-        font-size: 0.78rem;
-      }
-
-      @media (max-width: 700px) {
-        .sidebar {
-          width: 64px;
-        }
-
-        .sidebar h2,
-        .sidebar a span:last-child {
-          display: none;
-        }
-
-        .grid {
-          grid-template-columns: 1fr 1fr;
-        }
-
-        .actions {
-          grid-column: 1/-1;
-        }
-
-        .list-filters {
-          width: 100%;
-        }
-
-        .list-filters .field {
-          flex: 1;
-          min-width: 130px;
-        }
-      }
-
-      @media (max-width: 450px) {
-        .grid {
-          grid-template-columns: 1fr;
-        }
-
-        .list-filters {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-        }
-
-        .list-filters .field {
-          min-width: 0;
-        }
-      }
-    </style>
-    <style>
-      .sidebar .toggle {
-        width: 40px;
-        margin-left: auto;
-        justify-content: center;
-        margin-bottom: 10px;
-        padding: 10px 0;
-      }
-
-      .sidebar a[href$="dashboard.html"] {
-        display: none;
-      }
-
-      .sidebar .toggle {
-        font-size: 0;
-        color: #fff;
-      }
-
-      .sidebar .toggle::before {
-        content: "☰";
-        font-size: 20px;
-        color: #fff;
-      }
-
-      .sidebar a span:first-child {
-        font-size: 0;
-        color: #fff;
-        filter: none;
-        flex: 0 0 24px;
-        text-align: center;
-      }
-
-      .sidebar a[href="adminpanel.html"] span:first-child::before {
-        content: "▣";
-        font-size: 19px;
-        color: #fff;
-      }
-
-      .sidebar a[href="adminpanel.html"] span:first-child::before {
-        content: "\\1F465";
-        font-size: 19px;
-        color: #fff;
-      }
-
-      .sidebar a[href="slamaster.html"] span:first-child::before {
-        content: "◷";
-        font-size: 20px;
-        color: #fff;
-      }
-
-      .sidebar a[href="adminpanel.html"] span:first-child {
-        font-size: 0 !important;
-      }
-
-      .sidebar a[href="adminpanel.html"] span:first-child::before {
-        content: "" !important;
-        display: inline-block;
-        width: 15px;
-        height: 15px;
-        border: 2px solid #fff;
-        border-radius: 3px;
-        box-sizing: border-box;
-        color: #fff;
-      }
-
-      .sidebar a[href="villagemaster.html"] span:first-child::before {
-        content: "⌖";
-        font-size: 22px;
-        color: #fff;
-      }
-
-      .sidebar.collapsed h2,
-      .sidebar.collapsed a span:last-child {
-        display: none;
-      }
-
-      .sidebar.collapsed a {
-        width: 100%;
-        margin: 0;
-        justify-content: center;
-        padding: 11px 0;
-      }
-
-      .sidebar.collapsed a span:first-child {
-        display: block;
-        flex-basis: 24px;
-      }
-
-      .sidebar.collapsed .toggle {
-        margin-right: 0;
+        height: 100vh;
+        height: 100dvh;
       }
 
       .admin-topbar {
-        height: 72px;
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 10px 24px;
-        background: #431447;
-        color: #fff;
-        border-bottom: 4px solid #ffb91b;
-        box-sizing: border-box;
+        padding: 10px clamp(12px, 2vw, 24px);
+        background: var(--primary);
+        color: var(--panel);
+        border-bottom: 4px solid var(--gold);
       }
 
       .admin-topbar img {
         width: 48px;
         height: 48px;
-        object-fit: cover;
+        object-fit: contain;
         border-radius: 10px;
-        background: #fff;
+        background: var(--panel);
       }
 
       .admin-topbar strong {
-        display: block;
-        font-size: 1.25rem;
+        font-size: clamp(1rem, 3.5vw, 1.25rem);
       }
 
       .admin-topbar span {
         display: block;
-        font-size: 0.78rem;
-        opacity: 0.85;
+        font-size: 0.82rem;
         margin-top: 2px;
-      }
-
-      .embedded-panel {
-        display: none;
-        width: 100%;
-        height: calc(100vh - 152px);
-        border: 0;
-        border-radius: 12px;
-        background: #fff;
-      }
-
-      .module-host {
-        width: 100%;
-      }
-
-      .admin-shell {
-        flex-direction: column;
+        color: var(--background);
       }
 
       .admin-body {
         display: flex;
         flex: 1;
         min-height: 0;
-        overflow: hidden;
       }
 
-      .admin-topbar {
+      .sidebar {
+        flex: none;
+        width: 224px;
+        background: var(--primary);
+        color: var(--panel);
+        padding: 14px 10px;
+        overflow-y: auto;
+      }
+
+      .sidebar h2 {
+        font-size: 1rem;
+        margin: 0;
+        padding: 0 10px;
+      }
+
+      .sidebar-heading,
+      .sidebar .toggle,
+      .sidebar a {
+        display: flex;
+        align-items: center;
+      }
+
+      .sidebar-heading {
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .sidebar .toggle,
+      .sidebar a {
+        min-height: 44px;
+        gap: 10px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        text-decoration: none;
+        padding: 10px;
+        border-radius: 8px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .sidebar .toggle {
+        width: 44px;
+        justify-content: center;
+        font-size: 1.2rem;
+      }
+
+      .sidebar a {
+        margin-bottom: 5px;
+      }
+
+      .sidebar a[href$="dashboard.html"] {
+        display: none;
+      }
+
+      .sidebar svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+
+      .sidebar .toggle:hover,
+      .sidebar a:hover {
+        background: rgb(255 255 255 / 14%);
+      }
+
+      .sidebar a.active {
+        background: var(--gold);
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .sidebar.collapsed {
+        width: 64px;
+      }
+
+      .sidebar.collapsed h2,
+      .sidebar.collapsed a span {
+        display: none;
+      }
+
+      .sidebar.collapsed a {
+        justify-content: center;
+      }
+
+      .admin-main {
+        flex: 1;
+        min-width: 0;
+        overflow: auto;
+      }
+
+      .admin-main .wrap {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: clamp(12px, 2vw, 24px);
+      }
+
+      #userMasterContent {
+        container-type: inline-size;
+      }
+
+      #userMasterContent .page-title {
+        margin: 0 0 16px;
+      }
+
+      #userMasterContent .panel {
+        padding: clamp(12px, 1.5vw, 20px);
+      }
+
+      .list-header h2 {
+        margin: 0 0 12px;
+        font-size: 1.1rem;
+        color: var(--primary);
+      }
+
+      .list-filters {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: end;
+        margin-bottom: 16px;
+      }
+
+      .list-filters .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        flex: 1 1 125px;
+        min-width: 0;
+      }
+
+      .list-filters .field:first-child {
+        flex: 2 1 180px;
+      }
+
+      .list-filters label {
+        font-weight: 650;
+        font-size: 0.85rem;
+      }
+
+      .list-filters :is(select, input, button) {
+        min-height: 42px;
+        min-width: 0;
+        font-size: 0.93rem;
+      }
+
+      #refreshList { padding-inline: 16px; }
+
+      #notice { display: none; }
+      #notice.error, #notice.success {
+        display: block;
+        padding: 10px;
+        border-radius: 7px;
+        margin-bottom: 10px;
+      }
+      #notice.error { background: var(--danger-soft); color: var(--danger); }
+      #notice.success { background: var(--success-soft); color: var(--success); }
+
+      #userMasterContent .table-wrap {
+        overflow: auto;
+        border-radius: 8px;
+      }
+
+      #userMasterContent table {
         width: 100%;
-        flex-shrink: 0;
+        border-collapse: collapse;
       }
 
-      .admin-body .sidebar {
-        height: 100%;
+      #userMasterContent :is(th, td) {
+        padding: 9px 7px;
+        text-align: left;
+        vertical-align: middle;
+      }
+
+      #userMasterContent th:nth-child(3) { width: 92px; }
+      #userMasterContent th:nth-child(4) { width: 112px; }
+
+      #accounts .row-input {
+        width: 100%;
+        min-width: 0;
+        padding: 8px;
+        border-radius: 6px;
+        font: inherit;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--control-border);
+      }
+
+      #accounts .row-input:disabled {
+        color: var(--ink);
+        opacity: 1;
+        background: transparent;
+        border-color: transparent;
+        appearance: none;
+        padding-inline: 0;
+      }
+
+      #accounts .password-cell,
+      #accounts .row-actions {
+        display: flex;
+        gap: 5px;
+      }
+
+      #accounts .row-actions {
+        flex-wrap: wrap;
+      }
+
+      #accounts .btn {
+        padding: 7px 10px;
+        font-size: 0.85rem;
+      }
+
+      #accounts .pending {
+        background: var(--gold-soft);
+        color: var(--pending);
+        border-radius: 6px;
+        padding: 3px 7px;
+        font-weight: 600;
+      }
+
+      #userMasterContent .pagination {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        padding: 14px 0 0;
+        gap: 10px;
+      }
+
+      /* On smaller screens, label each editable field beside its account. */
+      @container (max-width: 950px) {
+        #userMasterContent table,
+        #accounts {
+          display: block;
+          min-width: 0;
+        }
+        #userMasterContent thead { display: none; }
+        #accounts tr {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px 12px;
+          padding: 12px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          margin-bottom: 10px;
+        }
+        #accounts td {
+          display: block;
+          border: 0;
+          padding: 0;
+          white-space: normal;
+        }
+        #accounts td::before {
+          content: attr(data-label);
+          display: block;
+          font-size: 0.8rem;
+          font-weight: 650;
+          color: var(--muted);
+          margin-bottom: 4px;
+        }
+        #accounts td:last-child { grid-column: 1 / -1; }
+        #accounts td:last-child::before { display: none; }
+        #accounts .btn { min-height: 40px; }
+      }
+
+      @container (max-width: 440px) {
+        #userMasterContent .page-title { padding: 12px; }
+        #userMasterContent .pagination { justify-content: center; }
+        .list-filters {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .list-filters .field:first-child,
+        .list-filters .field:last-of-type,
+        .list-filters button { grid-column: 1 / -1; }
+        #accounts tr { grid-template-columns: minmax(0, 1fr); }
+        #accounts .row-input:disabled { padding-block: 2px; }
+      }
+
+      @media (max-width: 760px) {
+        .sidebar { width: 56px; padding: 10px 6px; }
+        .sidebar-heading, .sidebar a span { display: none; }
+        .sidebar a { justify-content: center; }
       }
     </style>
+    <link id="adminTheme" rel="stylesheet" href="assets/css/gramaphone-theme.css" />
   </head>
 
   <body>
     <div class="admin-shell">
       <header class="admin-topbar">
-        <img src="gramaphone.jpeg" alt="Gramaphone logo" />
+        <img src="assets/images/gramaphone.jpeg" alt="Gramaphone logo" />
         <div>
           <strong>Gramaphone Chitradurga</strong><span>Admin Panel</span>
         </div>
       </header>
       <div class="admin-body">
         <aside class="sidebar" id="sidebar">
-          <button class="toggle" id="sidebarToggle">☰</button>
-          <h2>Mobile Admin</h2>
-          <a class="active" href="adminpanel.html"
-            ><span>&#128100;</span><span>User Master</span></a
-          >
-          <a href="slamaster.html"><span>⏱</span><span>SLA Master</span></a>
-          <a href="villagemaster.html"
-            ><span>🗺</span><span>Village Mapping</span></a
-          >
+          <div class="sidebar-heading">
+            <h2>Mobile Admin</h2>
+            <button class="toggle" id="sidebarToggle" aria-label="Toggle sidebar">☰</button>
+          </div>
+          <a class="active" href="adminpanel.html" aria-label="User Master" title="User Master">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8m2 3a6 6 0 0 1 4 6v1"/></svg>
+            <span>User Master</span>
+          </a>
+          <a href="slamaster.html" aria-label="SLA Master" title="SLA Master">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            <span>SLA Master</span>
+          </a>
+          <a href="villagemaster.html" aria-label="Village Mapping" title="Village Mapping">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Village Mapping</span>
+          </a>
           <a href="pdodashboard.html"
             ><span>📋</span><span>PDO Dashboard</span></a
           >
@@ -525,17 +377,17 @@
         <main class="admin-main">
           <div class="wrap">
             <div id="userMasterContent">
-              <h1>Officer Account Master</h1>
+              <h1 class="page-title">Officer Account Master</h1>
               <section class="panel">
                 <div class="list-header">
                   <h2>Officer Accounts</h2>
                   <div class="list-filters">
                     <div class="field">
-                      <label>Search</label
+                      <label for="search">Search</label
                       ><input id="search" placeholder="Name or mobile" />
                     </div>
                     <div class="field">
-                      <label>Role</label
+                      <label for="roleFilter">Role</label
                       ><select id="roleFilter">
                         <option value="">All</option>
                         <option>PDO</option>
@@ -548,7 +400,7 @@
                       </select>
                     </div>
                     <div class="field">
-                      <label>Status</label
+                      <label for="statusFilter">Status</label
                       ><select id="statusFilter">
                         <option value="">All</option>
                         <option value="A">Active</option>
@@ -556,18 +408,18 @@
                       </select>
                     </div>
                     <div class="field">
-                      <label>Reset Requests</label
+                      <label for="resetFilter">Reset Requests</label
                       ><select id="resetFilter">
                         <option value="">All</option>
                         <option value="pending">Pending</option>
                       </select>
                     </div>
-                    <button class="btn" id="refreshList">Reset All</button>
+                    <button class="btn btn-outline" id="refreshList">Reset All</button>
                   </div>
                 </div>
                 <div id="notice" class="notice"></div>
                 <div class="table-wrap">
-                  <table>
+                  <table class="data-table">
                     <thead>
                       <tr>
                         <th>Name</th>
@@ -590,9 +442,9 @@
                     <option value="50">50</option>
                     <option value="100">100</option>
                   </select>
-                  <span id="pageInfo">0–0 of 0</span>
-                  <button type="button" id="prevPage" disabled>Previous</button>
-                  <button type="button" id="nextPage" disabled>Next</button>
+                  <span id="userPageInfo">0–0 of 0</span>
+                  <button type="button" id="userPrevPage" disabled>Previous</button>
+                  <button type="button" id="userNextPage" disabled>Next</button>
                 </div>
               </section>
             </div>
@@ -639,11 +491,12 @@
                const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
                const first = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
                const last = Math.min(currentPage * pageSize, totalCount);
-               document.getElementById("pageInfo").textContent =
+               document.getElementById("userPageInfo").textContent =
                  `${first}–${last} of ${totalCount}`;
-               document.getElementById("prevPage").disabled = currentPage <= 1;
-               document.getElementById("nextPage").disabled = currentPage >= totalPages;
+               document.getElementById("userPrevPage").disabled = currentPage <= 1;
+               document.getElementById("userNextPage").disabled = currentPage >= totalPages;
               const tbody = document.getElementById("accounts");
+              const headings = tbody.closest("table").tHead.rows[0].cells;
               tbody.replaceChildren();
               data.accounts.forEach((a) => {
                 const tr = document.createElement("tr");
@@ -689,7 +542,8 @@
                 const passCell = document.createElement("div");
                 passCell.className = "password-cell";
                 const eye = document.createElement("button");
-                eye.className = "btn eye-btn";
+                eye.className = "btn btn-outline eye-btn";
+                eye.setAttribute("aria-label", "Show or hide password");
                 eye.type = "button";
                 eye.textContent = "👁";
                 eye.onclick = () => {
@@ -698,18 +552,19 @@
                 };
                 passCell.append(password, eye);
                 const reset = document.createElement("span");
+                if (a.resetRequested) reset.className = "pending";
                 reset.textContent = a.resetRequested ? "Pending" : "-";
                 const actions = document.createElement("div");
                 actions.className = "row-actions";
                 const edit = document.createElement("button");
-                edit.className = "btn primary";
+                edit.className = "btn btn-primary";
                 edit.textContent = "Edit";
                 const save = document.createElement("button");
-                save.className = "btn primary";
+                save.className = "btn btn-primary";
                 save.textContent = "Save";
                 save.hidden = true;
                 const cancel = document.createElement("button");
-                cancel.className = "btn";
+                cancel.className = "btn btn-outline";
                 cancel.textContent = "Cancel";
                 cancel.hidden = true;
                 const fields = [name, mobile, role, status, password];
@@ -747,6 +602,11 @@
                   cell(reset),
                   cell(actions),
                 );
+                Array.from(tr.cells).forEach((td, index) => {
+                  td.dataset.label = headings[index].textContent;
+                  const field = td.querySelector("input, select");
+                  if (field) field.setAttribute("aria-label", td.dataset.label);
+                });
                 tbody.appendChild(tr);
               });
             })
@@ -772,10 +632,10 @@
         };
         document.getElementById("search").oninput = () => load(1);
         document.getElementById("pageSize").onchange = () => load(1);
-        document.getElementById("prevPage").onclick = () => {
+        document.getElementById("userPrevPage").onclick = () => {
           if (currentPage > 1) load(currentPage - 1);
         };
-        document.getElementById("nextPage").onclick = () => load(currentPage + 1);
+        document.getElementById("userNextPage").onclick = () => load(currentPage + 1);
         load(1);
         const userContent = document.getElementById("userMasterContent");
         const moduleHost = document.getElementById("moduleHost");
@@ -789,18 +649,21 @@
           const html = await response.text();
           if (requestId !== moduleRequest) return;
           const doc = new DOMParser().parseFromString(html, "text/html");
+          const theme = document.getElementById("adminTheme");
+          document.querySelectorAll("[data-admin-module]").forEach((node) => node.remove());
           doc.querySelectorAll("link[rel=stylesheet]").forEach((link) => {
+            if (link.href === theme.href) return;
             const styleLink = document.createElement("link");
             styleLink.rel = "stylesheet";
             styleLink.href = link.href;
             styleLink.dataset.adminModule = url;
-            document.head.appendChild(styleLink);
+            theme.before(styleLink);
           });
           doc.querySelectorAll("style").forEach((style) => {
             const moduleStyle = document.createElement("style");
             moduleStyle.textContent = style.textContent;
             moduleStyle.dataset.adminModule = url;
-            document.head.appendChild(moduleStyle);
+            theme.before(moduleStyle);
           });
           moduleHost.replaceChildren(...Array.from(doc.body.childNodes).map((node) =>
             document.importNode(node, true),
