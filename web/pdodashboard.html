@@ -7,6 +7,7 @@
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="photo-compression.js"></script>
+        <script src="officer-dashboard-labels.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
         <style>
@@ -930,6 +931,8 @@
         <script>
             $(function () {
 
+                PdoDashboardLabels.init();
+
                 var API_URL = "Api";
                 var UPDATE_URL = "pdo/status-update";
                 var HISTORY_PROCEDURE = "sp_ticket_history";
@@ -1143,14 +1146,16 @@
                     renderTable();
                 }
 
-                function stageBadge(val) {
-                    var v = String(val == null ? "" : val);
+                function stageBadge(val, row) {
+                    var raw = String(val == null ? "" : val);
+                    var v = PdoDashboardLabels.stage(row, raw);
                     var cls = "badge-received";
-                    if (v === "Accepted")
+                    if (raw === "Accepted" || v === "AE/JE resolution pending")
                         cls = "badge-accepted";
-                    else if (v === "Resolved" || v === "Resolved_Reworked")
+                    else if (raw === "Resolved" || raw === "Resolved_Reworked"
+                            || /closed by|approved and closed/i.test(v))
                         cls = "badge-resolved";
-                    else if (v === "Rejected by EO")
+                    else if (raw === "Rejected by EO" || v === "Returned by AEE")
                         cls = "badge-rejected";
                     return $('<span></span>').addClass("badge " + cls).text(v || "-");
                 }
@@ -1172,7 +1177,7 @@
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
-                        var label = c;
+                        var label = PdoDashboardLabels.columnLabel(c, allRows);
                         if (c === "Caller Number" || c === "Caller Name") {
                             var citizen = allRows.length > 0 && allRows.every(function (item) {
                                 return String(item["Created By"] || "").toLowerCase() === "citizen";
@@ -1220,7 +1225,7 @@
                                 $wrap.append($dots).append($label);
                                 $td.append($wrap);
                             } else if (colName === "Ticket Stage") {
-                                $td.append(stageBadge(row[colName]));
+                                $td.append(stageBadge(row[colName], row));
                             } else {
                                 $td.text(row[colName] != null ? row[colName] : "");
                             }
@@ -1268,9 +1273,10 @@
                             var $field = $("<div></div>").addClass("mobile-card-field");
                             var label = /caller name|complainant|^name$/i.test(colName)
                                 ? "Citizen Name" : colName;
+                            label = PdoDashboardLabels.columnLabel(label, allRows);
                             $field.append($("<span></span>").addClass("mobile-card-label").text(label));
                             if (colName === "Ticket Stage") {
-                                $field.append(stageBadge(value));
+                                $field.append(stageBadge(value, row));
                             } else {
                                 $field.append($("<span></span>").addClass("mobile-card-value").text(value));
                             }
@@ -1601,13 +1607,17 @@
                                     var $body = $("#historyTableBody");
 
                                     cols.forEach(function (c) {
-                                        $head.append($("<th></th>").text(c));
+                                        $head.append($("<th></th>").text(
+                                            PdoDashboardLabels.columnLabel(c, [row], activeStage)));
                                     });
 
                                     resp.result.rows.forEach(function (r) {
                                         var $tr = $("<tr></tr>");
                                         cols.forEach(function (c, i) {
                                             var val = r[i];
+                                            if (/current status|ticket stage|status/i.test(c)) {
+                                                val = PdoDashboardLabels.stage(row, val, activeStage);
+                                            }
                                             $tr.append($("<td></td>").text(val != null && val !== "" ? val : "—"));
                                         });
                                         $body.append($tr);

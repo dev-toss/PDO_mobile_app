@@ -22,8 +22,8 @@ public class SlaMasterServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
 
-    // PDO, EO and CEO workflow stages only. Nodal assignment/verification
-    // stages are intentionally not configurable in SLA Master.
+    // Existing status keys are retained for procedure compatibility. EO_REVIEW_PENDING
+    // is displayed as EO review for non-RWS tickets and AEE review for RWS tickets.
     private static final String[] SLA_STATUS_NAMES = {
         "PDO_ACCEPTANCE_PENDING",
         "PDO_RESOLUTION_PENDING",

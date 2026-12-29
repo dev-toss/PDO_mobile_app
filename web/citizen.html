@@ -183,11 +183,45 @@
                     APPROVED_AND_CLOSED: t("Approved and closed")
                 };
 
+                function rwsOfficer(item) {
+                    var category = String(item.issue_category || "").toLowerCase();
+                    if (category.indexOf("rural drinking water") < 0) return "";
+                    var designation = String(item.rws_engineer_designation || "").toUpperCase();
+                    if (designation.indexOf("JUNIOR") >= 0 || designation === "JE") return "JE";
+                    if (designation.indexOf("ASSISTANT") >= 0 || designation === "AE") return "AE";
+                    return "AE/JE";
+                }
+
                 function showNotice($notice, kind, message) {
                     $notice.removeClass("error success").addClass(kind).text(t(message)).show();
                 }
 
                 function complaintStatus(item) {
+                    var officer = rwsOfficer(item);
+                    if (officer && item.pdo_current_status === "APPROVED_AND_CLOSED") {
+                        return t("Approved by AEE — Closed");
+                    }
+                    if (officer && item.pdo_current_status === "PDO_REWORK_PENDING") {
+                        return t(String(item.pdo_complaint_status || "").indexOf("Rejected by") === 0
+                            ? "Returned by AEE — " + officer + " rework required"
+                            : "Reopened — " + officer + " rework pending");
+                    }
+                    if (officer && item.pdo_current_status === "EO_REVIEW_PENDING"
+                            && item.pdo_complaint_status === "Resolved_Reworked") {
+                        return t("Rework submitted — AEE review pending");
+                    }
+                    if (officer && item.pdo_current_status === "EO_REVIEW_PENDING") {
+                        return t("Under AEE review");
+                    }
+                    if (officer && item.pdo_current_status === "PDO_ACCEPTANCE_PENDING") {
+                        return t("Assigned — awaiting " + officer + " acceptance");
+                    }
+                    if (officer && item.pdo_current_status === "PDO_RESOLUTION_PENDING") {
+                        return t("Assigned to " + officer + " — work in progress");
+                    }
+                    if (officer && item.pdo_current_status === "CLOSED_BY_PDO") {
+                        return t("Closed by " + officer);
+                    }
                     if (item.pdo_current_status === "PDO_REWORK_PENDING") {
                         return t(item.pdo_complaint_status === "Rejected by EO"
                             ? "Returned by EO — PDO rework required" : "Reopened — PDO rework pending");
@@ -258,8 +292,11 @@
                                 $item.append($("<p></p>").text(item.pdo_complaint_remarks));
                             }
                             if (item.pdo_current_status === "PDO_REWORK_PENDING"
-                                    && item.pdo_complaint_status === "Rejected by EO" && item.pdo_eo_remarks) {
-                                $item.append($("<p></p>").text(t("EO remarks: ") + item.pdo_eo_remarks));
+                                    && String(item.pdo_complaint_status || "").indexOf("Rejected by") === 0
+                                    && item.pdo_eo_remarks) {
+                                $item.append($("<p></p>").text(
+                                    t(rwsOfficer(item) ? "AEE remarks: " : "EO remarks: ")
+                                    + item.pdo_eo_remarks));
                             }
                             if (item.pdo_current_status === "CLOSED_BY_PDO") {
                                 $item.append($("<button type='button'></button>").text(t("Reopen"))

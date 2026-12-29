@@ -17,7 +17,7 @@ final class DashboardOverdue {
 
     private DashboardOverdue() {}
 
-    static void includeUpstream(Connection conn, JSONArray columns, JSONArray rows, boolean ceo)
+    static void includeUpstream(Connection conn, JSONArray columns, JSONArray rows, boolean includeReview)
             throws SQLException {
         int ticketColumn = -1;
         int overdueColumn = -1;
@@ -52,7 +52,7 @@ final class DashboardOverdue {
                     + "END, NOW()) >= s.days * 24";
             try (PreparedStatement stmt = conn.prepareStatement(sql)) {
                 for (int i = 0; i < batch.size(); i++) stmt.setString(i + 1, batch.get(i));
-                stmt.setBoolean(batch.size() + 1, ceo);
+                stmt.setBoolean(batch.size() + 1, includeReview);
                 try (ResultSet overdue = stmt.executeQuery()) {
                     while (overdue.next()) {
                         candidates.get(overdue.getString(1)).put(overdueColumn, "Yes");

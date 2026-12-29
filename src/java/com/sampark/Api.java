@@ -51,6 +51,16 @@ public class Api extends HttpServlet {
 
             String sql = "call " + procedureName + "(" + paramString + ")";
             conn = Config.getConnection(); 
+            if (("EE".equalsIgnoreCase(role) || "AEE".equalsIgnoreCase(role))
+                    && "sp_ticket_history".equalsIgnoreCase(procedureName)) {
+                String ticketId = params.length() == 0 ? "" : params.optString(0, "");
+                if (!isRwsTicket(conn, ticketId)) {
+                    conn.close();
+                    conn = null;
+                    return new JSONObject().put("success", false)
+                            .put("result", "This role is restricted to Rural Drinking Water complaints");
+                }
+            }
             PreparedStatement stmt = conn.prepareCall(sql);
 
             for (int index = 0; index < params.length(); ++index) {
@@ -79,10 +89,26 @@ public class Api extends HttpServlet {
             rs.close();
             stmt.close();
 
+            if (isCeoDataProcedure(procedureName)) {
+                enrichRwsOfficerFields(conn, colArray, list);
+            }
+
+            if ("EE".equalsIgnoreCase(role) || "AEE".equalsIgnoreCase(role)) {
+                if (isCeoDataProcedure(procedureName) || isEoDataProcedure(procedureName)) {
+                    list = onlyRwsRows(list, colArray);
+                } else if ("sp_fetchdropdowns".equalsIgnoreCase(procedureName)
+                        && params.length() > 0
+                        && "category".equalsIgnoreCase(params.optString(0, ""))) {
+                    list = onlyRwsFirstColumnRows(list);
+                }
+            }
+
             if ("sp_data_eo_rtm".equalsIgnoreCase(procedureName)
                     || "sp_data_ceo_rtm".equalsIgnoreCase(procedureName)) {
+                boolean includeReviewOverdue = "AEE".equalsIgnoreCase(role)
+                        || "EE".equalsIgnoreCase(role) || "CEO".equalsIgnoreCase(role);
                 DashboardOverdue.includeUpstream(conn, colArray, list,
-                        "sp_data_ceo_rtm".equalsIgnoreCase(procedureName));
+                        includeReviewOverdue);
             }
 
             JSONObject finalData = new JSONObject();
@@ -108,6 +134,122 @@ public class Api extends HttpServlet {
         }
 
         return json;
+    }
+
+    private static boolean isCeoDataProcedure(String procedureName) {
+        return "sp_data_ceo_rtm".equalsIgnoreCase(procedureName)
+                || "sp_data_ceo_fetch".equalsIgnoreCase(procedureName);
+    }
+
+    private static boolean isEoDataProcedure(String procedureName) {
+        return "sp_data_eo_rtm".equalsIgnoreCase(procedureName)
+                || "sp_data_eo_fetch".equalsIgnoreCase(procedureName);
+    }
+
+    private static void enrichRwsOfficerFields(Connection conn, JSONArray columns, JSONArray rows)
+            throws Exception {
+        int ticketIndex = -1;
+        for (int index = 0; index < columns.length(); index++) {
+            String label = columns.optString(index, "");
+            if ("Ticket ID".equalsIgnoreCase(label) || "pdo_ticket_id".equalsIgnoreCase(label)) {
+                ticketIndex = index;
+                break;
+            }
+        }
+        if (ticketIndex < 0) return;
+
+        int engineerNameIndex = ensureColumn(columns, "RWS Engineer Name");
+        int engineerDesignationIndex = ensureColumn(columns, "RWS Engineer Designation");
+        int aeeNameIndex = ensureColumn(columns, "RWS AEE Name");
+        int eeNameIndex = ensureColumn(columns, "RWS EE Name");
+        String sql = "SELECT v.rws_engineer_name, v.rws_engineer_designation, "
+                + "v.rws_aee_name, v.rws_ee_name "
+                + "FROM pdo_crm_data c LEFT JOIN pdo_village_data_new v "
+                + "ON v.pdo_taluka = c.pdo_taluka "
+                + "AND v.pdo_gram_panchayat = c.pdo_gram_panchayat "
+                + "AND v.pdo_enabled = '1' "
+                + "WHERE c.pdo_ticket_id = ? LIMIT 1";
+        try (PreparedStatement lookup = conn.prepareStatement(sql)) {
+            for (int index = 0; index < rows.length(); index++) {
+                JSONArray row = rows.optJSONArray(index);
+                if (row == null || ticketIndex >= row.length()) continue;
+                lookup.setString(1, row.optString(ticketIndex, ""));
+                try (ResultSet result = lookup.executeQuery()) {
+                    if (result.next()) {
+                        row.put(engineerNameIndex, result.getString("rws_engineer_name") == null
+                                ? "" : result.getString("rws_engineer_name"));
+                        row.put(engineerDesignationIndex, result.getString("rws_engineer_designation") == null
+                                ? "" : result.getString("rws_engineer_designation"));
+                        row.put(aeeNameIndex, result.getString("rws_aee_name") == null
+                                ? "" : result.getString("rws_aee_name"));
+                        row.put(eeNameIndex, result.getString("rws_ee_name") == null
+                                ? "" : result.getString("rws_ee_name"));
+                    }
+                }
+            }
+        }
+    }
+
+    private static int ensureColumn(JSONArray columns, String name) {
+        for (int index = 0; index < columns.length(); index++) {
+            if (name.equalsIgnoreCase(columns.optString(index, ""))) return index;
+        }
+        columns.put(name);
+        return columns.length() - 1;
+    }
+
+    private static JSONArray onlyRwsRows(JSONArray rows, JSONArray columns) {
+        int categoryIndex = -1;
+        for (int index = 0; index < columns.length(); index++) {
+            String label = columns.optString(index, "");
+            if ("Issue Category".equalsIgnoreCase(label)
+                    || "Category".equalsIgnoreCase(label)
+                    || "Complaint Category".equalsIgnoreCase(label)
+                    || "pdo_issue_category".equalsIgnoreCase(label)) {
+                categoryIndex = index;
+                break;
+            }
+        }
+
+        JSONArray filtered = new JSONArray();
+        if (categoryIndex < 0) {
+            Config.log("EE RWS restriction failed closed because result has no category column");
+            return filtered;
+        }
+        for (int index = 0; index < rows.length(); index++) {
+            JSONArray row = rows.optJSONArray(index);
+            if (row == null || categoryIndex >= row.length()) continue;
+            String category = row.optString(categoryIndex, "");
+            if (category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water")) {
+                filtered.put(row);
+            }
+        }
+        return filtered;
+    }
+
+    private static JSONArray onlyRwsFirstColumnRows(JSONArray rows) {
+        JSONArray filtered = new JSONArray();
+        for (int index = 0; index < rows.length(); index++) {
+            JSONArray row = rows.optJSONArray(index);
+            if (row == null || row.length() == 0) continue;
+            String category = row.optString(0, "");
+            if (category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water")) {
+                filtered.put(row);
+            }
+        }
+        return filtered;
+    }
+
+    private static boolean isRwsTicket(Connection conn, String ticketId) throws Exception {
+        if (ticketId == null || ticketId.trim().isEmpty()) return false;
+        try (PreparedStatement statement = conn.prepareStatement(
+                "SELECT COUNT(*) FROM pdo_crm_data WHERE pdo_ticket_id = ? "
+                + "AND LOWER(TRIM(issue_category)) LIKE '%rural drinking water%'")) {
+            statement.setString(1, ticketId.trim());
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() && rows.getInt(1) > 0;
+            }
+        }
     }
 
     private static int identityParameterIndex(String procedureName) {

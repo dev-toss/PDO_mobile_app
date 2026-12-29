@@ -87,6 +87,16 @@ All other categories continue using the existing PDO/EO/CEO routing.
 
 **demo:** Submit one RWS complaint and one non-RWS complaint and verify their separate routing.
 
+**Implementation status (2026-12-25):**
+
+- [x] Added the fail-closed Stage 5 procedure migration in `db/rws_stage5_routing_migration.sql`.
+- [x] Preserved the existing PDO mapping branch for non-RWS categories.
+- [x] Added AE/JE assignment, AEE reference and EE reference for RWS tickets.
+- [x] Added server-side EE RWS-only response, history and attachment restrictions.
+- [x] Built and verified the Java 8-compatible WAR locally.
+- [ ] Apply the SQL migration to the hosted database; the configured MySQL host was unreachable from the development workspace.
+- [ ] Deploy the WAR and run the RWS/non-RWS citizen submission smoke tests.
+
 ## Stage 6 — Implement the RWS work/rework workflow
 
 ```text
@@ -103,6 +113,16 @@ Citizen
 The same ticket ID and AE/JE assignment are retained after reopen.
 
 **demo:** Complete, reopen and resubmit one RWS complaint.
+
+**Implementation status (2026-12-26):**
+
+- [x] AE/JE accounts can accept and update only RWS tickets assigned to their own mobile number.
+- [x] PDO accounts retain the existing non-RWS work path.
+- [x] RWS first-pass completion uses the existing `CLOSED_BY_PDO` contract and role-aware dashboard labels.
+- [x] Citizen reopen retains the same ticket and AE/JE assignment.
+- [x] AE/JE rework submission returns the ticket to `EO_REVIEW_PENDING` with the mapped AEE reference.
+- [ ] Implement AEE approve/reject actions in Stage 7.
+- [ ] Deploy the updated WAR and run the hosted RWS completion/reopen smoke test.
 
 ## Stage 7 — AEE/EE review and terminology
 
@@ -126,6 +146,17 @@ Existing categories continue to display PDO/EO/CEO terminology.
 
 **demo:** Demonstrate AEE approval, AEE rejection and EE monitoring.
 
+**Implementation status (2026-12-28):**
+
+- [x] AEE review endpoint accepts only mapped RWS tickets assigned to that AEE.
+- [x] AEE approval moves the ticket to `APPROVED_AND_CLOSED` and records an `AEE_APPROVED` audit event.
+- [x] AEE rejection requires remarks, moves the ticket to `PDO_REWORK_PENDING`, and records `AEE_REJECTED`.
+- [x] AEE rejection returns the same ticket to the same AE/JE.
+- [x] EE remains read-only and RWS-monitoring-only.
+- [x] Citizen labels now display `Approved by AEE — Closed` for RWS final closure.
+- [x] Built and verified the Java 8-compatible WAR locally.
+- [ ] Deploy the WAR and test AEE approve/reject and repeated AE/JE rework on the hosted environment.
+
 ## Stage 8 — SLA, tests and deployment
 
 - Add category-aware SLA labels and descriptions.
@@ -137,6 +168,16 @@ Existing categories continue to display PDO/EO/CEO terminology.
 - Build and validate `dist/pdomobile.war`.
 - Deploy to Tomcat and run smoke tests for RWS and non-RWS complaints.
 - Keep a rollback WAR and database backup.
+
+**Implementation status (2026-12-28):**
+
+- [x] Updated SLA descriptions to distinguish EO review for non-RWS from AEE review for RWS.
+- [x] Added AEE/EE-aware overdue calculation for `EO_REVIEW_PENDING` while preserving the existing EO behavior.
+- [x] Added a Flutter widget test covering separate PDO, EO, CEO, AE, JE, AEE and EE role choices.
+- [x] Flutter analysis and tests pass.
+- [x] Java 8 compilation and WAR verification pass.
+- [ ] Deploy the final WAR and run the complete hosted RWS/non-RWS smoke test.
+- [ ] Create the final deployment backup/rollback record on the server.
 
 ## Acceptance checklist
 

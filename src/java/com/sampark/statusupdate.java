@@ -113,6 +113,10 @@ public class statusupdate extends HttpServlet {
             }
 
             conn = Config.getConnection();
+            if (!MobileComplaintWorkflow.canWorkTicket(conn, ticketId,
+                    OfficerAuthServlet.sessionRole(req), username)) {
+                throw new IllegalStateException("Sign in as the officer assigned to this ticket.");
+            }
             conn.setAutoCommit(false);
             CallableStatement stmt = conn.prepareCall("call sp_pdo_accept_ticket(?,?)");
             stmt.setString(1, ticketId);
@@ -178,8 +182,9 @@ public class statusupdate extends HttpServlet {
             String priorStatus = currentStatus(conn, ticketId);
             if (mobile) {
                 boolean rework = "Resolved_Reworked".equals(status);
-                if (!"PDO".equals(OfficerAuthServlet.sessionRole(req))) {
-                    throw new IllegalStateException("Sign in as the assigned PDO.");
+                if (!MobileComplaintWorkflow.canWorkTicket(conn, ticketId,
+                        OfficerAuthServlet.sessionRole(req), username)) {
+                    throw new IllegalStateException("Sign in as the officer assigned to this ticket.");
                 }
                 String expectedStatus = rework ? MobileComplaintWorkflow.REWORK : "PDO_RESOLUTION_PENDING";
                 if (!expectedStatus.equals(priorStatus) || (!rework && !"Resolved".equals(status))) {

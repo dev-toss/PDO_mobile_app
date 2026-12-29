@@ -7,6 +7,7 @@
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="mobile-table-cards.js"></script>
+        <script src="officer-dashboard-labels.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
         <style>
@@ -63,12 +64,42 @@
             }
             @media (max-width:1100px){
                 .stats-row{
-                    grid-template-columns:repeat(3,1fr);
+                    grid-template-columns:repeat(4,1fr);
                 }
             }
             @media (max-width:600px){
+                .page-wrap{
+                    padding:10px 8px 28px;
+                }
+                .page-title{
+                    font-size:1.05rem;
+                    margin-bottom:10px;
+                }
                 .stats-row{
-                    grid-template-columns:repeat(2,1fr);
+                    grid-template-columns:repeat(3,minmax(0,1fr));
+                    gap:6px;
+                    margin-bottom:12px;
+                }
+                .stat-card{
+                    padding:7px 3px;
+                    border-radius:8px;
+                }
+                .stat-label{
+                    gap:2px;
+                    font-size:.55rem;
+                    margin-bottom:3px;
+                }
+                .stat-icon{
+                    width:18px;
+                    height:18px;
+                    font-size:9px;
+                }
+                .stat-value{
+                    font-size:1rem;
+                }
+                .stat-card:hover,
+                .stat-card.active-filter{
+                    transform:none;
                 }
             }
             .stat-card{
@@ -188,6 +219,37 @@
             @media (max-width:640px){
                 .date-range-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;}
                 .date-range-fields .field,.search-field{min-width:0;width:100%;}
+                .filters{
+                    display:grid;
+                    grid-template-columns:repeat(2,minmax(0,1fr));
+                    gap:8px;
+                    padding:10px;
+                }
+                .filters .field{
+                    min-width:0;
+                    width:100%;
+                }
+                .filters .search-field,
+                .filters .date-range-fields,
+                .filters-actions{
+                    grid-column:1 / -1;
+                }
+                .filters-actions{
+                    margin-left:0;
+                    justify-content:center;
+                    gap:8px;
+                }
+                .field input,
+                .field select,
+                .multiselect-btn{
+                    min-width:0;
+                    width:100%;
+                    padding:7px 8px;
+                    font-size:.76rem;
+                }
+                .multiselect-btn{
+                    min-width:0;
+                }
             }
             .field label{
                 font-size:.72rem;
@@ -612,7 +674,7 @@
                 color:#222;
             }
             .ticket-menu{
-                position:absolute;
+                position:fixed;
                 display:none;
                 flex-direction:column;
                 background:#fff;
@@ -620,6 +682,7 @@
                 border-radius:12px;
                 box-shadow:0 16px 40px rgba(15,23,42,0.16), 0 2px 8px rgba(15,23,42,0.08);
                 min-width:190px;
+                max-width:calc(100vw - 16px);
                 z-index:1100;
                 overflow:hidden;
                 padding:6px;
@@ -766,11 +829,6 @@
                     <div class="stat-value" id="statClosed">0</div>
                 </div>
 
-                <div class="stat-card closed-ceo" data-stage="CEO Closed">
-                    <div class="stat-label"><span class="stat-icon">&#127970;</span>Closed by CEO</div>
-                    <div class="stat-value" id="statClosedByCeo">0</div>
-                </div>
-
                 <div class="stat-card pdo" data-stage="PDO">
                     <div class="stat-label"><span class="stat-icon">&#128100;</span>PDO</div>
                     <div class="stat-value" id="statPdo">0</div>
@@ -780,8 +838,21 @@
                     <div class="stat-value" id="statEo">0</div>
                 </div>
 
-                <div class="stat-card rejected" data-stage="Escalated by EO">
-                    <div class="stat-label"><span class="stat-icon">&#10060;</span>Escalated by EO</div>
+                <div class="stat-card pdo" data-stage="AE">
+                    <div class="stat-label"><span class="stat-icon">&#128100;</span>AE</div>
+                    <div class="stat-value" id="statAe">0</div>
+                </div>
+                <div class="stat-card pdo" data-stage="JE">
+                    <div class="stat-label"><span class="stat-icon">&#128100;</span>JE</div>
+                    <div class="stat-value" id="statJe">0</div>
+                </div>
+                <div class="stat-card eo" data-stage="AEE">
+                    <div class="stat-label"><span class="stat-icon">&#9878;</span>AEE</div>
+                    <div class="stat-value" id="statAee">0</div>
+                </div>
+
+                <div class="stat-card rejected" data-stage="Escalated">
+                    <div class="stat-label"><span class="stat-icon">&#10060;</span>Escalated</div>
                     <div class="stat-value" id="statRejected">0</div>
                 </div>
 
@@ -833,6 +904,39 @@
                                 <span class="ms-caret">&#9660;</span>
                             </button>
                             <div class="multiselect-panel" id="msPdoPanel"></div>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>AE Officer</label>
+                        <div class="multiselect" id="msAe">
+                            <button type="button" class="multiselect-btn" id="msAeBtn">
+                                <span class="ms-label" id="msAeLabel"> All AEs</span>
+                                <span class="ms-caret">&#9660;</span>
+                            </button>
+                            <div class="multiselect-panel" id="msAePanel"></div>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>JE Officer</label>
+                        <div class="multiselect" id="msJe">
+                            <button type="button" class="multiselect-btn" id="msJeBtn">
+                                <span class="ms-label" id="msJeLabel"> All JEs</span>
+                                <span class="ms-caret">&#9660;</span>
+                            </button>
+                            <div class="multiselect-panel" id="msJePanel"></div>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>AEE Officer</label>
+                        <div class="multiselect" id="msAee">
+                            <button type="button" class="multiselect-btn" id="msAeeBtn">
+                                <span class="ms-label" id="msAeeLabel"> All AEE</span>
+                                <span class="ms-caret">&#9660;</span>
+                            </button>
+                            <div class="multiselect-panel" id="msAeePanel"></div>
                         </div>
                     </div>
 
@@ -978,6 +1082,8 @@
 
         <script>
             $(function () {
+
+                PdoDashboardLabels.init();
 
                 var API_URL = "Api";
                 var UPLOAD_URL = "ceo/upload-action";
@@ -1133,6 +1239,158 @@
                     labelId: "#msPdoLabel",
                     placeholder: "All PDOs"
                 });
+                var msAe = createMultiSelect({
+                    containerId: "#msAe",
+                    btnId: "#msAeBtn",
+                    panelId: "#msAePanel",
+                    labelId: "#msAeLabel",
+                    placeholder: "All AEs",
+                    onChange: applyDisplayFilter
+                });
+                var msJe = createMultiSelect({
+                    containerId: "#msJe",
+                    btnId: "#msJeBtn",
+                    panelId: "#msJePanel",
+                    labelId: "#msJeLabel",
+                    placeholder: "All JEs",
+                    onChange: applyDisplayFilter
+                });
+                var msAee = createMultiSelect({
+                    containerId: "#msAee",
+                    btnId: "#msAeeBtn",
+                    panelId: "#msAeePanel",
+                    labelId: "#msAeeLabel",
+                    placeholder: "All AEE",
+                    onChange: applyDisplayFilter
+                });
+
+                function rowValue(row, names) {
+                    for (var i = 0; i < names.length; i++) {
+                        if (row[names[i]] != null && String(row[names[i]]).trim() !== "") {
+                            return String(row[names[i]]).trim();
+                        }
+                    }
+                    return "";
+                }
+
+                function isRwsRow(row) {
+                    return String(row["Issue Category"] || row["Category"] || "")
+                            .toLowerCase().indexOf("rural drinking water") >= 0;
+                }
+
+                function rwsDesignation(row) {
+                    var value = rowValue(row, [
+                        "RWS Engineer Designation", "AE/JE Designation", "Designation", "PDO Designation"
+                    ]).toUpperCase();
+                    if (value.indexOf("JUNIOR") >= 0 || value === "JE") return "JE";
+                    if (value.indexOf("ASSISTANT") >= 0 || value === "AE") return "AE";
+                    var name = rowValue(row, ["RWS Engineer Name", "AE/JE Officer", "PDO Executive", "PDO Officer"])
+                            .toUpperCase();
+                    if (/\(JE\)|\bJE\b/.test(name)) return "JE";
+                    if (/\(AE\)|\bAE\b/.test(name)) return "AE";
+                    return "";
+                }
+
+                function rwsOfficerName(row) {
+                    return rowValue(row, ["RWS Engineer Name", "AE/JE Officer", "PDO Executive", "PDO Officer"])
+                            .replace(/\s*\((AE|JE)\)\s*$/i, "").trim();
+                }
+
+                function rwsAeeName(row) {
+                    return rowValue(row, ["RWS AEE Name", "AEE Officer", "EO Officer"]);
+                }
+
+                function currentStatus(row) {
+                    return String(row.pdo_current_status || row["Current Status "]
+                            || row["Current Status"] || row["Ticket Stage"] || "").trim();
+                }
+
+                function isClosedRow(row) {
+                    var status = currentStatus(row).toUpperCase();
+                    var complaintStatus = String(row.pdo_complaint_status
+                            || row["Complaint Status"] || "").toLowerCase();
+                    return status === "CLOSED_BY_PDO"
+                            || status === "CLOSED BY PDO"
+                            || status === "APPROVED_AND_CLOSED"
+                            || status === "CEO CLOSED"
+                            || status === "CLOSED"
+                            || complaintStatus === "closed by pdo"
+                            || complaintStatus === "approved by aee"
+                            || complaintStatus === "approved and closed";
+                }
+
+                function kpiBucket(row) {
+                    if (!isRwsRow(row)) {
+                        var legacyStage = String(row["Ticket Stage"] || "").toUpperCase();
+                        if (legacyStage === "EO") return "EO";
+                        if (legacyStage === "CEO") return "CEO";
+                        return "PDO";
+                    }
+                    if (isClosedRow(row)) return "";
+                    var status = currentStatus(row).toUpperCase();
+                    if (status === "EO_REVIEW_PENDING") return "AEE";
+                    if (status === "PDO_ACCEPTANCE_PENDING"
+                            || status === "PDO_RESOLUTION_PENDING"
+                            || status === "PDO_REWORK_PENDING") {
+                        return rwsDesignation(row);
+                    }
+                    return "";
+                }
+
+                function matchesKpi(row, bucket) {
+                    if (isClosedRow(row)) return false;
+                    if (bucket === "PDO") return !isRwsRow(row);
+                    if (bucket === "EO") {
+                        return !isRwsRow(row) && String(row["Ticket Stage"] || "").toUpperCase() === "EO";
+                    }
+                    if (bucket === "AE") return isRwsRow(row) && rwsDesignation(row) === "AE";
+                    if (bucket === "JE") return isRwsRow(row) && rwsDesignation(row) === "JE";
+                    if (bucket === "AEE") {
+                        var reviewStatus = currentStatus(row).toUpperCase();
+                        return isRwsRow(row) && rwsAeeName(row) !== ""
+                                && (reviewStatus === "EO_REVIEW_PENDING"
+                                || reviewStatus === "EO REVIEW PENDING"
+                                || String(row["Ticket Stage"] || "").toLowerCase() === "aee review pending");
+                    }
+                    return false;
+                }
+
+                function isEscalatedRow(row) {
+                    return currentStatus(row).toLowerCase().indexOf("escalat") >= 0
+                            || String(row["Ticket Stage"] || "").toLowerCase().indexOf("escalat") >= 0;
+                }
+
+                function uniqueFilterItems(values) {
+                    var seen = {};
+                    return values.filter(function (value) {
+                        if (!value || seen[value]) return false;
+                        seen[value] = true;
+                        return true;
+                    }).sort().map(function (value) {
+                        return {value: value, label: value};
+                    });
+                }
+
+                function isInternalRwsColumn(column) {
+                    return ["RWS Engineer Name", "RWS Engineer Designation",
+                        "RWS AEE Name", "RWS EE Name"].indexOf(column) >= 0;
+                }
+
+                function loadRwsOfficerFilters() {
+                    var ae = [], je = [], aee = [];
+                    allRows.forEach(function (row) {
+                        if (!isRwsRow(row)) return;
+                        var designation = rwsDesignation(row);
+                        var engineer = rwsOfficerName(row);
+                        if (designation === "AE" && engineer) ae.push(engineer);
+                        if (designation === "JE" && engineer) je.push(engineer);
+                        var reviewer = rwsAeeName(row);
+                        if (reviewer) aee.push(reviewer);
+                    });
+                    msAe.setOptions(uniqueFilterItems(ae));
+                    msJe.setOptions(uniqueFilterItems(je));
+                    msAee.setOptions(uniqueFilterItems(aee));
+                }
 
                 function loadCategoryFilter() {
                     callProcedure("sp_fetchDropDowns", ["CATEGORY", "", "", ""]).done(function (resp) {
@@ -1214,9 +1472,11 @@
                                         });
                                         return obj;
                                     });
+                                    loadRwsOfficerFilters();
                                 } else {
                                     columns = [];
                                     allRows = [];
+                                    loadRwsOfficerFilters();
                                 }
                                 applyDisplayFilter();
                             })
@@ -1244,13 +1504,32 @@
                             passStage = (stageVal === "Approved" || stageVal === "CEO Closed" || stageVal === "CLOSED_BY_PDO");
                         } else if (activeStage) {
                             var stageVal2 = r["Ticket Stage"];
-                            passStage = String(stageVal2 || "").toLowerCase() === activeStage.toLowerCase();
+                            if (activeStage === "Escalated") {
+                                passStage = String(stageVal2 || "").toLowerCase().indexOf("escalat") >= 0;
+                            } else if (activeStage === "PDO" || activeStage === "AE"
+                                    || activeStage === "JE" || activeStage === "AEE") {
+                                passStage = matchesKpi(r, activeStage);
+                            } else {
+                                passStage = String(stageVal2 || "").toLowerCase() === activeStage.toLowerCase();
+                            }
                         }
                         var passSla = true;
                         if (slaOnlyFilter) {
                             passSla = isOverdue(r);
                         }
-                        return passStage && passSla;
+                        var selectedAe = msAe.getSelected();
+                        var selectedJe = msJe.getSelected();
+                        var selectedAee = msAee.getSelected();
+                        var passRwsOfficer = (!selectedAe.length
+                                || (matchesKpi(r, "AE") && selectedAe.indexOf(rwsOfficerName(r)) >= 0))
+                                && (!selectedJe.length
+                                || (matchesKpi(r, "JE") && selectedJe.indexOf(rwsOfficerName(r)) >= 0))
+                                && (!selectedAee.length
+                                || (matchesKpi(r, "AEE") && selectedAee.indexOf(rwsAeeName(r)) >= 0));
+                        if ((selectedAe.length || selectedJe.length || selectedAee.length) && !isRwsRow(r)) {
+                            passRwsOfficer = false;
+                        }
+                        return passStage && passSla && passRwsOfficer;
                     });
                     sortColumn = null;
                     sortDirection = "asc";
@@ -1264,25 +1543,31 @@
                 }
 
                 function computeStats() {
-                    var counts = {"PDO": 0, "EO": 0, "Escalated by EO": 0, "Approved": 0, "CEO Closed": 0, "CLOSED_BY_PDO": 0};
+                    var pdoCount = 0, eoCount = 0, aeCount = 0, jeCount = 0, aeeCount = 0;
+                    var closedCount = 0, escalatedCount = 0;
                     var breach = 0;
 
                     allRows.forEach(function (r) {
-                        var stage = r["Ticket Stage"];
-                        if (stage && Object.prototype.hasOwnProperty.call(counts, stage)) {
-                            counts[stage]++;
-                        }
+                        if (matchesKpi(r, "PDO")) pdoCount++;
+                        if (matchesKpi(r, "EO")) eoCount++;
+                        if (matchesKpi(r, "AE")) aeCount++;
+                        if (matchesKpi(r, "JE")) jeCount++;
+                        if (matchesKpi(r, "AEE")) aeeCount++;
+                        if (isClosedRow(r)) closedCount++;
+                        if (isEscalatedRow(r)) escalatedCount++;
                         if (isOverdue(r)) {
                             breach++;
                         }
                     });
 
                     $("#statTotal").text(allRows.length);
-                    $("#statPdo").text(counts["PDO"]);
-                    $("#statEo").text(counts["EO"]);
-                    $("#statRejected").text(counts["Escalated by EO"]);
-                    $("#statClosed").text(counts["Approved"] + counts["CEO Closed"] + counts["CLOSED_BY_PDO"]);
-                    $("#statClosedByCeo").text(counts["CEO Closed"]);
+                    $("#statPdo").text(pdoCount);
+                    $("#statEo").text(eoCount);
+                    $("#statAe").text(aeCount);
+                    $("#statJe").text(jeCount);
+                    $("#statAee").text(aeeCount);
+                    $("#statRejected").text(escalatedCount);
+                    $("#statClosed").text(closedCount);
                     $("#statBreach").text(breach);
                 }
 
@@ -1325,18 +1610,39 @@
                     renderTable();
                 }
 
-                function stageBadge(val) {
-                    var v = String(val == null ? "" : val);
+                function stageBadge(val, row) {
+                    var raw = String(val == null ? "" : val);
+                    var v = PdoDashboardLabels.stage(row, raw);
+                    if (["PDO", "EO", "AE", "JE", "AEE", "Escalated"].indexOf(activeStage) >= 0) {
+                        v = activeStage;
+                    } else if (PdoDashboardLabels.isRws(row)) {
+                        if (isClosedRow(row)) {
+                            var finalStatus = currentStatus(row).toUpperCase();
+                            var finalComplaintStatus = String(row.pdo_complaint_status
+                                    || row["Complaint Status"] || "").toLowerCase();
+                            v = finalStatus === "APPROVED_AND_CLOSED"
+                                    || finalComplaintStatus === "approved by aee"
+                                    || finalComplaintStatus === "approved and closed"
+                                ? "Approved by AEE — Closed"
+                                : "Closed by " + (rwsDesignation(row) || "AE/JE");
+                        } else {
+                            var relatedBucket = kpiBucket(row);
+                            v = relatedBucket === "AE" || relatedBucket === "JE" || relatedBucket === "AEE"
+                                    ? relatedBucket : (rwsDesignation(row) || v);
+                        }
+                    }
+                    if (raw.toLowerCase().indexOf("escalat") >= 0) v = "Escalated";
                     var cls = "badge-approved";
-                    if (v === "PDO")
+                    if (raw === "PDO" || v === "AE/JE" || v === "AE" || v === "JE")
                         cls = "badge-pdo";
-                    else if (v === "EO")
+                    else if (raw === "EO" || v === "AEE")
                         cls = "badge-eo";
-                    else if (v === "Escalated by EO")
+                    else if (raw.toLowerCase().indexOf("escalat") >= 0
+                            || v === "Escalated" || v === "Returned by AEE")
                         cls = "badge-rejected";
-                    else if (v === "CEO Closed")
+                    else if (raw === "CEO Closed")
                         cls = "badge-ceoclosed";
-                    else if (v === "Approved")
+                    else if (raw === "Approved" || v === "Approved and closed")
                         cls = "badge-approved";
                     return $('<span></span>').addClass("badge " + cls).text(v || "-");
                 }
@@ -1355,7 +1661,8 @@
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
-                        var label = c;
+                        if (isInternalRwsColumn(c)) return;
+                        var label = PdoDashboardLabels.columnLabel(c, allRows);
                         if (c === "Caller Number" || c === "Caller Name") {
                             var citizen = allRows.length > 0 && allRows.every(function (item) {
                                 return String(item["Created By"] || "").toLowerCase() === "citizen";
@@ -1389,6 +1696,7 @@
                             $tr.addClass("row-breach");
 
                         columns.forEach(function (colName, colIndex) {
+                            if (isInternalRwsColumn(colName)) return;
                             var $td = $("<td></td>");
                             if (colIndex === 1) {
                                 var $wrap = $("<span></span>").addClass("ticket-cell");
@@ -1403,7 +1711,7 @@
                                 $wrap.append($dots).append($label);
                                 $td.append($wrap);
                             } else if (colName === "Ticket Stage") {
-                                $td.append(stageBadge(row[colName]));
+                                $td.append(stageBadge(row[colName], row));
                             } else {
                                 $td.text(row[colName] != null ? row[colName] : "");
                             }
@@ -1455,6 +1763,9 @@
                     $("#fCategory").val("");
                     msEo.clear(true);
                     msPdo.clear(true);
+                    msAe.clear(true);
+                    msJe.clear(true);
+                    msAee.clear(true);
                     loadEoFilter();
                     loadPdoFilter();
 
@@ -1708,17 +2019,28 @@
 
                 function openTicketMenu(anchorEl, row) {
                     menuRow = row;
-                    var isRejected = String(row["Ticket Stage"]) === "Escalated by EO";
+                    var isRejected = String(row["Ticket Stage"] || "").toLowerCase().indexOf("escalat") >= 0;
                     $("#menuUploadReport").toggle(isRejected);
 
                     var isClosedByCeo = String(row["Ticket Stage"]) === "CEO Closed";
                     $("#menuViewReport").toggle(isClosedByCeo);
 
                     var rect = anchorEl.getBoundingClientRect();
-                    $ticketMenu.css({
-                        top: (rect.bottom + window.scrollY + 6) + "px",
-                        left: (rect.left + window.scrollX) + "px"
-                    }).addClass("open");
+                    $ticketMenu.addClass("open");
+                    var menuWidth = $ticketMenu.outerWidth();
+                    var menuHeight = $ticketMenu.outerHeight();
+                    var margin = 6;
+                    var left = rect.left;
+                    if (left + menuWidth > window.innerWidth - margin) {
+                        left = rect.right - menuWidth;
+                    }
+                    left = Math.max(margin, Math.min(left, window.innerWidth - menuWidth - margin));
+                    var top = rect.bottom + 4;
+                    if (top + menuHeight > window.innerHeight - margin) {
+                        top = rect.top - menuHeight - 4;
+                    }
+                    top = Math.min(Math.max(margin, top), window.innerHeight - menuHeight - margin);
+                    $ticketMenu.css({top: top + "px", left: left + "px"});
                 }
 
                 function closeTicketMenu() {
@@ -1835,13 +2157,17 @@
                                     var $head = $("#historyTableHeadRow");
                                     var $body = $("#historyTableBody");
                                     cols.forEach(function (c) {
-                                        $head.append($("<th></th>").text(c));
+                                        $head.append($("<th></th>").text(
+                                            PdoDashboardLabels.columnLabel(c, [row], activeStage)));
                                     });
 
                                     resp.result.rows.forEach(function (r) {
                                         var $tr = $("<tr></tr>");
                                         cols.forEach(function (c, i) {
                                             var val = r[i];
+                                            if (/current status|ticket stage|status/i.test(c)) {
+                                                val = PdoDashboardLabels.stage(row, val, activeStage);
+                                            }
                                             $tr.append($("<td></td>").text(val != null && val !== "" ? val : "—"));
                                         });
                                         $body.append($tr);

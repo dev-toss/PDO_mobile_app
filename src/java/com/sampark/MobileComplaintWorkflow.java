@@ -15,10 +15,50 @@ final class MobileComplaintWorkflow {
 
     static boolean applies(Connection conn, String ticketId) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT 1 FROM pdo_citizen_routing_reference WHERE ticket_id = ? AND recipient_role = 'EO'")) {
+                "SELECT 1 FROM pdo_citizen_routing_reference "
+                + "WHERE ticket_id = ? AND recipient_role IN ('EO','AEE')")) {
             stmt.setString(1, ticketId);
             try (ResultSet rows = stmt.executeQuery()) {
                 return rows.next();
+            }
+        }
+    }
+
+    static boolean canWorkTicket(Connection conn, String ticketId, String role, String mobile)
+            throws SQLException {
+        if (ticketId == null || role == null || mobile == null) return false;
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT issue_category, pdo_pdo_mobile_number FROM pdo_crm_data "
+                + "WHERE pdo_ticket_id = ?")) {
+            stmt.setString(1, ticketId);
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (!rows.next()) return false;
+                String category = rows.getString("issue_category");
+                String assignedMobile = rows.getString("pdo_pdo_mobile_number");
+                boolean rws = category != null
+                        && category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water");
+                boolean allowedRole = rws
+                        ? ("AE".equals(role) || "JE".equals(role))
+                        : "PDO".equals(role);
+                return allowedRole && mobile.equals(assignedMobile);
+            }
+        }
+    }
+
+    static boolean canReviewTicket(Connection conn, String ticketId, String role, String mobile)
+            throws SQLException {
+        if (ticketId == null || role == null || mobile == null) return false;
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT issue_category, pdo_eo_number FROM pdo_crm_data WHERE pdo_ticket_id = ?")) {
+            stmt.setString(1, ticketId);
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (!rows.next()) return false;
+                String category = rows.getString("issue_category");
+                String assignedMobile = rows.getString("pdo_eo_number");
+                boolean rws = category != null
+                        && category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water");
+                boolean allowedRole = rws ? "AEE".equals(role) : "EO".equals(role);
+                return allowedRole && mobile.equals(assignedMobile);
             }
         }
     }
@@ -67,7 +107,7 @@ final class MobileComplaintWorkflow {
             stmt.setString(index++, ticketId);
             stmt.setString(index++, prior);
             stmt.setString(index, actor);
-            if (stmt.executeUpdate() != 1) throw new IllegalStateException("Ticket is not awaiting work from this PDO.");
+            if (stmt.executeUpdate() != 1) throw new IllegalStateException("Ticket is not awaiting work from the assigned officer.");
         }
         snapshot(conn, ticketId, actor);
         return next;
@@ -92,8 +132,13 @@ final class MobileComplaintWorkflow {
     }
 
     static String review(Connection conn, String ticketId, String actor, String remarks,
-            boolean approve) throws SQLException {
+            boolean approve, String reviewerRole) throws SQLException {
         String next = approve ? APPROVED : REWORK;
+        boolean rws = "AEE".equals(reviewerRole);
+        String decisionStatus = approve ? (rws ? "Approved by AEE" : "Closed")
+                : (rws ? "Rejected by AEE" : "Rejected by EO");
+        String auditAction = approve ? (rws ? "AEE_APPROVED" : "EO_APPROVED")
+                : (rws ? "AEE_REJECTED" : "EO_REJECTED");
         String sql = "UPDATE pdo_crm_data SET pdo_current_status=?,pdo_complaint_status=?,"
                 + "pdo_eo_remarks=?,pdo_eo_verification_date=NOW(),pdo_last_modified_at=NOW(),pdo_last_modified_by=?"
                 + (approve ? "" : ",pdo_resolution_date=NULL,pdo_eo_reject_count=LEAST(255,COALESCE(pdo_eo_reject_count,0)+1)"
@@ -102,16 +147,17 @@ final class MobileComplaintWorkflow {
                 + " WHERE pdo_ticket_id=? AND pdo_current_status=? AND pdo_eo_number=?";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, next);
-            stmt.setString(2, approve ? "Closed" : "Rejected by EO");
+            stmt.setString(2, decisionStatus);
             stmt.setString(3, remarks);
             stmt.setString(4, actor);
             stmt.setString(5, ticketId);
             stmt.setString(6, REVIEW);
             stmt.setString(7, actor);
-            if (stmt.executeUpdate() != 1) throw new IllegalStateException("Ticket is not awaiting review from this EO.");
+            if (stmt.executeUpdate() != 1) throw new IllegalStateException("Ticket is not awaiting review from the assigned reviewer.");
         }
         snapshot(conn, ticketId, actor);
-        TicketAudit.record(conn, ticketId, approve ? "EO_APPROVED" : "EO_REJECTED", actor, REVIEW, next, null, null);
-        return approve ? "Ticket approved and closed" : "Ticket returned to the same PDO";
+        TicketAudit.record(conn, ticketId, auditAction, actor, REVIEW, next, null, null);
+        return approve ? (rws ? "Ticket approved by AEE and closed" : "Ticket approved and closed")
+                : (rws ? "Ticket returned to the same AE/JE" : "Ticket returned to the same PDO");
     }
 }

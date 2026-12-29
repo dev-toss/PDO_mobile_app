@@ -47,7 +47,7 @@ public class OfficerAuthFilter implements Filter {
         boolean officerResource = "/Api".equals(path) || "/FileDownload".equals(path)
                 || requiredActionRole != null;
         if (officerResource && role != null
-                && requiredActionRole != null && !requiredActionRole.equals(role)) {
+                && requiredActionRole != null && !actionAllowed(requiredActionRole, role)) {
             resp.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
@@ -64,6 +64,16 @@ public class OfficerAuthFilter implements Filter {
             case "/ceo/upload-action": return "CEO";
             default: return null;
         }
+    }
+
+    private static boolean actionAllowed(String action, String role) {
+        if ("PDO".equals(action)) {
+            return "PDO".equals(role) || "AE".equals(role) || "JE".equals(role);
+        }
+        if ("EO".equals(action)) {
+            return "EO".equals(role) || "AEE".equals(role);
+        }
+        return action.equals(role);
     }
 
     static boolean procedureAllowed(String role, String procedure) {

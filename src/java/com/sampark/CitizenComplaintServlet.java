@@ -415,12 +415,17 @@ public class CitizenComplaintServlet extends HttpServlet {
             return response(false, "Sign in to view your complaints");
         }
 
-        String sql = "SELECT pdo_ticket_id, issue_category, pdo_taluka, "
-                + "pdo_gram_panchayat, pdo_complaint_remarks, pdo_creation_date, "
-                + "pdo_current_status, pdo_complaint_status, pdo_pdo_assigned, pdo_eo_remarks "
-                + "FROM pdo_crm_data WHERE pdo_citizen_account_id = ? "
-                + "AND pdo_submission_source = 'CITIZEN' "
-                + "ORDER BY pdo_creation_date DESC LIMIT 50";
+        String sql = "SELECT c.pdo_ticket_id, c.issue_category, c.pdo_taluka, "
+                + "c.pdo_gram_panchayat, c.pdo_complaint_remarks, c.pdo_creation_date, "
+                + "c.pdo_current_status, c.pdo_complaint_status, c.pdo_pdo_assigned, "
+                + "c.pdo_eo_remarks, "
+                + "(SELECT v.rws_engineer_designation FROM pdo_village_data_new v "
+                + "WHERE v.pdo_taluka = c.pdo_taluka "
+                + "AND v.pdo_gram_panchayat = c.pdo_gram_panchayat "
+                + "AND v.pdo_enabled = '1' LIMIT 1) AS rws_engineer_designation "
+                + "FROM pdo_crm_data c WHERE c.pdo_citizen_account_id = ? "
+                + "AND c.pdo_submission_source = 'CITIZEN' "
+                + "ORDER BY c.pdo_creation_date DESC LIMIT 50";
         try (Connection conn = Config.getConnection()) {
             if (conn == null) {
                 throw new IllegalStateException("Database connection unavailable");

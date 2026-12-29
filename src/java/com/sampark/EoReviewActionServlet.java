@@ -66,16 +66,21 @@ public class EoReviewActionServlet extends HttpServlet {
             conn = Config.getConnection();
             conn.setAutoCommit(false);
             if (MobileComplaintWorkflow.applies(conn, ticketId)) {
-                if (!"EO".equals(OfficerAuthServlet.sessionRole(req))) {
-                    throw new IllegalStateException("Sign in as the assigned EO.");
+                String reviewerRole = OfficerAuthServlet.sessionRole(req);
+                if (!MobileComplaintWorkflow.canReviewTicket(conn, ticketId, reviewerRole, username)) {
+                    throw new IllegalStateException("Sign in as the assigned reviewer.");
                 }
                 boolean approve = "Approve".equals(decision);
                 if (!approve && (!"Reject".equals(decision) || remarks.isEmpty())) {
-                    throw new IllegalArgumentException("Enter remarks when returning a ticket to the PDO.");
+                    throw new IllegalArgumentException("Enter remarks when returning a ticket to the assigned officer.");
                 }
-                String message = MobileComplaintWorkflow.review(conn, ticketId, username, remarks, approve);
+                String message = MobileComplaintWorkflow.review(conn, ticketId, username, remarks,
+                        approve, reviewerRole);
                 conn.commit();
                 return json.put("success", true).put("result", message);
+            }
+            if ("AEE".equals(OfficerAuthServlet.sessionRole(req))) {
+                throw new IllegalStateException("AEE review is restricted to Rural Drinking Water complaints.");
             }
             String previousStatus = TicketAudit.status(conn, ticketId);
             CallableStatement stmt = conn.prepareCall("call sp_eo_review_action(?,?,?,?)");

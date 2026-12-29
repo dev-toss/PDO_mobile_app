@@ -9,6 +9,9 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -27,6 +30,13 @@ public class FileDownload extends HttpServlet {
 
         if (fileId.contains("..")) {
             resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid path");
+            return;
+        }
+
+        if ("EE".equalsIgnoreCase(OfficerAuthServlet.sessionRole(req))
+                && !isRwsAttachment(fileId)) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    "EE monitoring is restricted to Rural Drinking Water complaints");
             return;
         }
 
@@ -60,6 +70,26 @@ public class FileDownload extends HttpServlet {
             while ((bytesRead = in.read(buffer)) != -1) {
                 out.write(buffer, 0, bytesRead);
             }
+        }
+    }
+
+    private boolean isRwsAttachment(String fileId) throws IOException {
+        int separator = fileId.indexOf('/');
+        if (separator <= 0) return false;
+        String ticketId = fileId.substring(0, separator);
+        try (Connection connection = Config.getConnection()) {
+            if (connection == null) return false;
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM pdo_crm_data WHERE pdo_ticket_id = ? "
+                    + "AND LOWER(TRIM(issue_category)) LIKE '%rural drinking water%'")) {
+                statement.setString(1, ticketId);
+                try (ResultSet rows = statement.executeQuery()) {
+                    return rows.next() && rows.getInt(1) > 0;
+                }
+            }
+        } catch (Exception error) {
+            Config.log("EE attachment scope check failed: " + error.getMessage());
+            return false;
         }
     }
 }

@@ -7,6 +7,7 @@
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="mobile-table-cards.js"></script>
+        <script src="officer-dashboard-labels.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
         <style>
@@ -820,6 +821,8 @@
         <script>
             $(function () {
 
+                PdoDashboardLabels.init();
+
                 var API_URL = "Api";
                 var UPDATE_URL = "eo/review-action";
                 var HISTORY_PROCEDURE = "sp_ticket_history";
@@ -844,7 +847,8 @@
                 var menuRow = null;
 
                 function isDecidedStatus(status) {
-                    return status === "Closed" || status === "Rejected by EO" || status === "Escalated to CEO";
+                    return status === "Closed" || status === "Rejected by EO"
+                            || status === "Rejected by AEE" || status === "Escalated to CEO";
                 }
 
                 function callProcedure(procedureName, params) {
@@ -1017,12 +1021,13 @@
                     renderTable();
                 }
 
-                function stageBadge(val) {
-                    var v = String(val == null ? "" : val);
+                function stageBadge(val, row) {
+                    var raw = String(val == null ? "" : val);
+                    var v = PdoDashboardLabels.stage(row, raw);
                     var cls = "badge-assigned";
-                    if (v === "Approved")
+                    if (raw === "Approved" || v === "Approved and closed")
                         cls = "badge-approved";
-                    else if (v === "Rejected")
+                    else if (raw === "Rejected" || v === "Returned by AEE" || v === "Returned to AE/JE")
                         cls = "badge-rejected";
                     return $('<span></span>').addClass("badge " + cls).text(v || "-");
                 }
@@ -1041,7 +1046,7 @@
                     $("#emptyState").hide();
 
                     columns.forEach(function (c) {
-                        var label = c;
+                        var label = PdoDashboardLabels.columnLabel(c, allRows);
                         if (c === "Caller Number" || c === "Caller Name") {
                             var citizen = allRows.length > 0 && allRows.every(function (item) {
                                 return String(item["Created By"] || "").toLowerCase() === "citizen";
@@ -1089,7 +1094,7 @@
                                 $wrap.append($dots).append($label);
                                 $td.append($wrap);
                             } else if (colName === "Ticket Stage") {
-                                $td.append(stageBadge(row[colName]));
+                                $td.append(stageBadge(row[colName], row));
                             } else {
                                 $td.text(row[colName] != null ? row[colName] : "");
                             }
@@ -1294,7 +1299,7 @@
                                 var decided = isDecidedStatus(status);
 
                                 $("#approvedBadge").toggle(status === "Closed" || status === "APPROVED_AND_CLOSED");
-                                $("#rejectedBadge").toggle(status === "Rejected by EO");
+                                $("#rejectedBadge").toggle(status === "Rejected by EO" || status === "Rejected by AEE");
                                 $("#escalatedBadge").toggle(status === "Escalated to CEO");
                                 $("#decisionRow").toggle(canDecide && !decided);
                                 $("#mEoRemarks").prop("readonly", !canDecide || decided);
@@ -1410,13 +1415,17 @@
                                     var $head = $("#historyTableHeadRow");
                                     var $body = $("#historyTableBody");
                                     cols.forEach(function (c) {
-                                        $head.append($("<th></th>").text(c));
+                                        $head.append($("<th></th>").text(
+                                            PdoDashboardLabels.columnLabel(c, [row], activeStage)));
                                     });
 
                                     resp.result.rows.forEach(function (r) {
                                         var $tr = $("<tr></tr>");
                                         cols.forEach(function (c, i) {
                                             var val = r[i];
+                                            if (/current status|ticket stage|status/i.test(c)) {
+                                                val = PdoDashboardLabels.stage(row, val, activeStage);
+                                            }
                                             $tr.append($("<td></td>").text(val != null && val !== "" ? val : "—"));
                                         });
                                         $body.append($tr);
@@ -1449,7 +1458,8 @@
 
                     var eoRemarks = $("#mEoRemarks").val();
                     if (!eoRemarks.trim()) {
-                        alert("Please enter EO remarks before submitting the decision.");
+                        alert("Please enter " + PdoDashboardLabels.reviewOfficerLabel()
+                                + " remarks before submitting the decision.");
                         $("#mEoRemarks").focus();
                         return;
                     }

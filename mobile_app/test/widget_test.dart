@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdo_crm_mobile/app_config.dart';
 import 'package:pdo_crm_mobile/main.dart';
+import 'package:pdo_crm_mobile/screens/officer_login_screen.dart';
 
 void main() {
   test('CRM pages open directly without adding a username parameter', () {
@@ -41,5 +42,23 @@ void main() {
     await tester.pump();
     expect(find.text('Gramaphone Chitradurga'), findsOneWidget);
     expect(find.text('ಗ್ರಾಮಫೋನ್ ಚಿತ್ರದುರ್ಗ'), findsNothing);
+  });
+
+  testWidgets('officer role dropdown exposes separate RWS roles', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: OfficerLoginScreen(restoreSession: false)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AE'), findsWidgets);
+    expect(find.text('JE'), findsWidgets);
+    expect(find.text('AEE'), findsWidgets);
+    expect(find.text('EE'), findsWidgets);
   });
 }
