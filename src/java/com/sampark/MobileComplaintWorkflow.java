@@ -11,6 +11,17 @@ final class MobileComplaintWorkflow {
     static final String REVIEW = "EO_REVIEW_PENDING";
     static final String APPROVED = "APPROVED_AND_CLOSED";
 
+    // Use the same database clock and eligibility rules for history and the atomic update.
+    static final String CAN_REOPEN_SQL =
+            "c.pdo_current_status='" + CLOSED + "' AND c.pdo_submission_source='CITIZEN'"
+            + " AND COALESCE(c.pdo_pdo_mobile_number,'')<>''"
+            + " AND c.pdo_resolution_date <= NOW()"
+            + " AND c.pdo_resolution_date > TIMESTAMPADD(DAY,-7,NOW())"
+            + " AND NOT EXISTS (SELECT 1 FROM pdo_ticket_audit a"
+            // Match the audit key's collation without wrapping its indexed column.
+            + " WHERE a.ticket_id=c.pdo_ticket_id COLLATE utf8mb4_general_ci"
+            + " AND a.action_type='CITIZEN_REOPENED')";
+
     private MobileComplaintWorkflow() {}
 
     static boolean applies(Connection conn, String ticketId) throws SQLException {
@@ -115,15 +126,13 @@ final class MobileComplaintWorkflow {
 
     static boolean reopen(Connection conn, String ticketId, long citizenId, String actor) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(
-                "UPDATE pdo_crm_data SET pdo_current_status=?,pdo_complaint_status='Reopened by Citizen',"
+                "UPDATE pdo_crm_data c SET pdo_current_status=?,pdo_complaint_status='Reopened by Citizen',"
                 + "pdo_resolution_date=NULL,pdo_last_modified_by=?,pdo_last_modified_at=NOW()"
-                + " WHERE pdo_ticket_id=? AND pdo_citizen_account_id=? AND pdo_current_status=?"
-                + " AND pdo_submission_source='CITIZEN' AND COALESCE(pdo_pdo_mobile_number,'')<>''")) {
+                + " WHERE c.pdo_ticket_id=? AND c.pdo_citizen_account_id=? AND " + CAN_REOPEN_SQL)) {
             stmt.setString(1, REWORK);
             stmt.setString(2, actor);
             stmt.setString(3, ticketId);
             stmt.setLong(4, citizenId);
-            stmt.setString(5, CLOSED);
             if (stmt.executeUpdate() != 1) return false;
         }
         snapshot(conn, ticketId, actor);

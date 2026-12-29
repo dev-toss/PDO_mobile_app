@@ -8,6 +8,8 @@
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="mobile-table-cards.js"></script>
         <script src="officer-dashboard-labels.js"></script>
+        <link rel="stylesheet" href="ticket-history.css">
+        <script src="ticket-history.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
         <style>
@@ -798,26 +800,6 @@
             </div>
         </div>
 
-        <div class="modal-overlay" id="historyModalOverlay">
-            <div class="modal-box wide">
-                <div class="modal-header">
-                    <span id="historyModalTitle">Ticket History</span>
-                </div>
-                <div class="modal-body">
-                    <div class="table-scroll" style="padding:0;">
-                        <table class="data-table" id="historyTable">
-                            <thead><tr id="historyTableHeadRow"></tr></thead>
-                            <tbody id="historyTableBody"></tbody>
-                        </table>
-                        <div class="empty-state" id="historyEmptyState" style="display:none;">No history found</div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-outline" id="btnCloseHistory">CLOSE</button>
-                </div>
-            </div>
-        </div>
-
         <script>
             $(function () {
 
@@ -825,7 +807,6 @@
 
                 var API_URL = "Api";
                 var UPDATE_URL = "eo/review-action";
-                var HISTORY_PROCEDURE = "sp_ticket_history";
                 var SOURCE = "EO";
                 var USERNAME = new URLSearchParams(window.location.search).get("username") || "";
 
@@ -1400,55 +1381,8 @@
 
                 function openHistoryModal(row) {
                     var ticketId = row["Ticket ID"] || row.pdo_ticket_id || row[columns[1]];
-
-                    $("#historyModalTitle").text("Ticket History — " + ticketId);
-                    $("#historyTableHeadRow").empty();
-                    $("#historyTableBody").empty();
-                    $("#historyEmptyState").hide();
-                    $("#historyTable").show();
-                    $("#historyModalOverlay").addClass("open");
-
-                    callProcedure(HISTORY_PROCEDURE, [ticketId])
-                            .done(function (resp) {
-                                if (resp && resp.success && resp.result && resp.result.rows && resp.result.rows.length) {
-                                    var cols = resp.result.columns || [];
-                                    var $head = $("#historyTableHeadRow");
-                                    var $body = $("#historyTableBody");
-                                    cols.forEach(function (c) {
-                                        $head.append($("<th></th>").text(
-                                            PdoDashboardLabels.columnLabel(c, [row], activeStage)));
-                                    });
-
-                                    resp.result.rows.forEach(function (r) {
-                                        var $tr = $("<tr></tr>");
-                                        cols.forEach(function (c, i) {
-                                            var val = r[i];
-                                            if (/current status|ticket stage|status/i.test(c)) {
-                                                val = PdoDashboardLabels.stage(row, val, activeStage);
-                                            }
-                                            $tr.append($("<td></td>").text(val != null && val !== "" ? val : "—"));
-                                        });
-                                        $body.append($tr);
-                                    });
-                                } else {
-                                    $("#historyTable").hide();
-                                    $("#historyEmptyState").text("No history found").show();
-                                }
-                            })
-                            .fail(function () {
-                                $("#historyTable").hide();
-                                $("#historyEmptyState").text("Failed to load history. Please try again.").show();
-                            });
+                    openTicketHistory(ticketId, row, activeStage, callProcedure);
                 }
-
-                $("#btnCloseHistory").on("click", function () {
-                    $("#historyModalOverlay").removeClass("open");
-                });
-                $("#historyModalOverlay").on("click", function (e) {
-                    if (e.target === this) {
-                        $(this).removeClass("open");
-                    }
-                });
 
                 function submitDecision(decision) {
                     if (!currentTicketId) {

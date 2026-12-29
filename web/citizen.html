@@ -81,12 +81,72 @@
                 .grid { grid-template-columns: 1fr; }
                 .wide { grid-column: auto; }
             }
+            body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+            main { width: 100%; }
+            .logged-out main { max-width: 460px; margin: auto; padding: 20px 16px; }
+            #loginCard { margin: 0; }
+            #accountForm .grid { grid-template-columns: minmax(0, 1fr); }
+            #complaintCard { padding: clamp(12px, 3vw, 18px); }
+            #complaintCard h1 { font-size: 1.15rem; margin-bottom: 12px; }
+            #complaintForm .grid { gap: 10px; }
+            #complaintForm #gramaphone-photo-box { grid-column: 1 / -1; min-width: 0; }
+            #complaintForm .field { gap: 3px; }
+            #complaintForm input, #complaintForm select, #complaintForm textarea { padding: 8px 10px; }
+            #complaintForm select { min-height: 44px; }
+            #complaintForm textarea { min-height: 5.5rem; }
+            #complaintForm .hint { line-height: 1.35; }
+            #complaintForm input[readonly] {
+                padding: 2px 0; border: 0; border-radius: 0; color: var(--primary); font-weight: 600;
+            }
+            @media (min-width: 360px) and (max-width: 560px) {
+                #complaintForm .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                #complaintForm .field:not(.account-field) { grid-column: 1 / -1; }
+            }
+            .counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 18px; }
+            .counts div { padding: 12px 4px; overflow-wrap: anywhere; text-align: center; }
+            :root { --menu-space: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+            html { scroll-padding-bottom: var(--menu-space); }
+            body:not(.logged-out) main { padding-bottom: var(--menu-space); }
+            #menu {
+                position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+                max-width: 760px; margin: auto; background: var(--primary);
+                display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                border-radius: 18px 18px 0 0; box-shadow: 0 -3px 18px #43144714;
+            }
+            #menu button {
+                display: flex; flex-direction: column; align-items: center; gap: 5px;
+                padding: 12px 2px 10px; background: transparent; color: var(--background);
+                font-size: .8125rem; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere;
+            }
+            #menu svg {
+                width: 24px; height: 24px; fill: none; stroke: currentColor;
+                stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+            }
+            #menu .new-icon {
+                width: 52px; height: 52px; margin-top: -28px; padding: 12px;
+                background: var(--gold); color: var(--primary); border-radius: 50%;
+                box-shadow: 0 4px 12px #30173733;
+            }
+            #menu [aria-current="page"] { color: var(--gold); font-weight: 700; }
+            #menu [aria-current="page"] svg { stroke-width: 2.4; }
+            #menu [aria-current="page"] .new-icon { outline: 3px solid var(--panel); }
+            .counts div { background: var(--background); border-radius: 8px; }
+            .counts strong { display: block; font-size: 1.6rem; }
+            .ticket { display: block; width: 100%; margin-top: 8px; text-align: left; }
+            .card { overflow-wrap: anywhere; }
+            @media (max-width: 480px) {
+                #menu button { font-size: .75rem; }
+                .counts { font-size: .85rem; }
+                .counts { grid-template-columns: 1fr; }
+                .counts div { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; }
+            }
         </style>
     </head>
-    <body>
+    <body class="logged-out">
         <header data-i18n="Gramaphone Chitradurga · Citizen Services">Gramaphone Chitradurga · Citizen Services</header>
         <main>
-            <section class="card">
+            <section id="loginCard" class="card">
                 <h1 data-i18n="Citizen account">Citizen account</h1>
                 <form id="accountForm">
                     <div class="grid">
@@ -110,22 +170,43 @@
                     </div>
                     <div id="accountNotice" class="notice" role="status" aria-live="polite"></div>
                 </form>
-                <div id="signedIn" style="display:none">
-                    <p id="accountSummary"></p>
-                    <button id="logoutButton" type="button" data-i18n="Sign out">Sign out</button>
+            </section>
+            <nav id="menu" style="display:none">
+                <button type="button" data-view="profileCard">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                    <span data-i18n="Profile">Profile</span>
+                </button>
+                <button type="button" data-view="complaintCard">
+                    <svg class="new-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>
+                    <span data-i18n="New complaint">New complaint</span>
+                </button>
+                <button type="button" data-view="historyCard">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+                    <span data-i18n="My complaints">My complaints</span>
+                </button>
+            </nav>
+            <section id="profileCard" class="card" style="display:none">
+                <h1 data-i18n="Profile">Profile</h1>
+                <p><span data-i18n="Your name">Name</span>: <strong id="profileName"></strong><br>
+                    <span data-i18n="Mobile number">Phone</span>: <strong id="profilePhone"></strong></p>
+                <div class="counts" aria-live="polite">
+                    <div><span data-i18n="Total complaints">Total complaints</span><strong id="total"></strong></div>
+                    <div><span data-i18n="Resolved complaints">Resolved complaints</span><strong id="resolved"></strong></div>
+                    <div><span data-i18n="Pending complaints">Pending complaints</span><strong id="pending"></strong></div>
                 </div>
+                <div id="profileNotice" class="notice" role="status"></div>
+                <button id="logoutButton" type="button" data-i18n="Logout">Logout</button>
             </section>
 
             <section id="complaintCard" class="card" style="display:none">
                 <h1 data-i18n="Register a complaint">Register a complaint</h1>
-                <p data-i18n="Your complaint is sent directly to the mapped PDO for your Taluka and Gram Panchayat. The EO and CEO receive it for oversight. You can track it in My complaints.">Your complaint is sent directly to the mapped PDO for your Taluka and Gram Panchayat. The EO and CEO receive it for oversight. You can track it in My complaints.</p>
                 <form id="complaintForm">
                     <div class="grid">
-                        <div class="field">
+                        <div class="field account-field">
                             <label for="name" class="required" data-i18n="Your name">Your name</label>
                             <input id="name" name="name" maxlength="200" required autocomplete="name" readonly />
                         </div>
-                        <div class="field">
+                        <div class="field account-field">
                             <label for="phone" class="required" data-i18n="Mobile number">Mobile number</label>
                             <input id="phone" name="phone" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required autocomplete="tel" readonly />
                         </div>
@@ -143,13 +224,14 @@
                         </div>
                         <div class="field wide">
                             <label for="description" class="required" data-i18n="Describe the complaint">Describe the complaint</label>
-                            <textarea id="description" name="description" maxlength="5000" required></textarea>
-                            <p class="hint" data-i18n="Maximum 300 words.">Maximum 300 words.</p>
+                            <textarea id="description" name="description" maxlength="300" required
+                                      placeholder="complaint description:- Use keyboard mic icon or Type manually"></textarea>
+                            <p class="hint" data-i18n="Maximum 300 characters.">Maximum 300 characters.</p>
                         </div>
                         <div class="field wide">
                             <label for="attachments" data-i18n="Photos or voice note (optional)">Photos or voice note (optional)</label>
                             <input id="attachments" name="attachments" type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/3gpp" multiple />
-                            <p class="hint" data-i18n="Up to four photos/audio files, maximum 10 MB per file and 20 MB total. Do not attach sensitive documents.">Up to four photos/audio files, maximum 10 MB per file and 20 MB total. Do not attach sensitive documents.</p>
+                            <p class="hint" data-i18n="Up to 4 photos and 1 voice note, 5 MB total. Do not attach sensitive documents.">Up to 4 photos and 1 voice note, 5 MB total. Do not attach sensitive documents.</p>
                         </div>
                         <input id="csrfToken" name="csrfToken" type="hidden" />
                         <div class="field wide"><button id="submitButton" type="submit" data-i18n="Submit complaint">Submit complaint</button></div>
@@ -162,10 +244,13 @@
                 <h2 data-i18n="My complaints">My complaints</h2>
                 <div id="historyNotice" class="notice" role="status" aria-live="polite"></div>
                 <div id="historyList"></div>
+                <div id="ticketDetail" style="display:none"></div>
             </section>
         </main>
         <script>
             $(function () {
+                var descriptionBox = document.getElementById("description");
+                descriptionBox.placeholder = t(descriptionBox.placeholder);
                 var csrfToken = "";
                 var authMode = "login";
                 var citizenAccount = null;
@@ -250,79 +335,142 @@
                 function updateAuthenticatedState(state) {
                     csrfToken = state.csrfToken || "";
                     $("#csrfToken").val(csrfToken);
-                    if (state.authenticated && state.account) {
-                        citizenAccount = state.account;
-                        $("#accountForm").hide();
-                        $("#signedIn").show();
-                        $("#accountSummary").text(t("Signed in as ") + state.account.name + " (" + state.account.phone + ")");
-                        $("#complaintCard, #historyCard").show();
-                        $("#name").val(state.account.name);
-                        $("#phone").val(state.account.phone);
-                        loadHistory();
+                    citizenAccount = state.authenticated ? state.account : null;
+                    $("body").toggleClass("logged-out", !citizenAccount);
+                    $("#loginCard").toggle(!citizenAccount);
+                    $("#menu").toggle(!!citizenAccount);
+                    $("#profileName").text(citizenAccount ? citizenAccount.name : "");
+                    $("#profilePhone").text(citizenAccount ? citizenAccount.phone : "");
+                    if (citizenAccount) {
+                        $("#name").val(citizenAccount.name);
+                        $("#phone").val(citizenAccount.phone);
+                        openView("profileCard");
                     } else {
-                        citizenAccount = null;
-                        $("#accountForm").show();
-                        $("#signedIn").hide();
-                        $("#complaintCard, #historyCard").hide();
-                        $("#name, #phone").val("");
+                        historyVersion++;
+                        $("#profileCard, #complaintCard, #historyCard").hide();
+                        $("#historyList, #ticketDetail, .counts strong").empty();
+                        $("#submitNotice, #profileNotice, #historyNotice").empty().hide();
+                        $("#complaintForm")[0].reset();
+                        $("#taluka").trigger("change");
+                        attachmentCompression = Promise.resolve();
                     }
                 }
 
-                function loadHistory() {
-                    $("#historyList").empty();
+                function openView(view) {
+                    $("#menu button").removeAttr("aria-current")
+                        .filter("[data-view='" + view + "']").attr("aria-current", "page");
+                    $("#profileCard, #complaintCard, #historyCard").hide();
+                    $("#" + view).show();
+                    window.scrollTo(0, 0);
+                    if (view !== "complaintCard") loadHistory();
+                }
+
+                $("#menu button").on("click", function () { openView(this.dataset.view); });
+
+                var historyVersion = 0;
+                function loadHistory(selectedTicket) {
+                    var version = ++historyVersion;
+                    $("#historyList").empty().show();
+                    $("#ticketDetail").empty().hide();
+                    $(".counts strong").text("—");
+                    $("#profileNotice, #historyNotice").hide();
                     $.getJSON("citizen", {action: "history"}).done(function (response) {
-                        if (!response || !response.success) {
-                            showNotice($("#historyNotice"), "error",
-                                response && response.result ? response.result : t("Could not load your complaints."));
+                        if (version !== historyVersion) return;
+                        if (!response || !response.success || !response.counts) {
+                            showNotice($("#profileNotice, #historyNotice"), "error", t("Could not load your complaints."));
                             return;
                         }
-                        $("#historyNotice").removeClass("error success").hide();
+                        $("#total").text(response.counts.total);
+                        $("#resolved").text(response.counts.resolved);
+                        $("#pending").text(response.counts.pending);
                         if (!response.result.length) {
                             $("#historyList").text(t("You have not submitted any complaints yet."));
                             return;
                         }
                         response.result.forEach(function (item) {
-                            var $item = $("<div class='history-item'></div>");
-                            $item.append($("<strong></strong>").text(t("Ticket ") + item.pdo_ticket_id));
-                            $item.append($("<div></div>").text(t("Status: ") + complaintStatus(item)));
-                            $item.append($("<div></div>").text(t("Category: ") + (item.issue_category || "")));
-                            $item.append($("<div></div>").text(t("Location: ") + citizenOptionLabel(item.pdo_taluka) + " / " + citizenOptionLabel(item.pdo_gram_panchayat)));
-                            $item.append($("<div></div>").text(t("Submitted: ") + (item.pdo_creation_date || "")));
-                            if (item.pdo_complaint_remarks) {
-                                $item.append($("<p></p>").text(item.pdo_complaint_remarks));
-                            }
-                            if (item.pdo_current_status === "PDO_REWORK_PENDING"
-                                    && String(item.pdo_complaint_status || "").indexOf("Rejected by") === 0
-                                    && item.pdo_eo_remarks) {
-                                $item.append($("<p></p>").text(
-                                    t(rwsOfficer(item) ? "AEE remarks: " : "EO remarks: ")
-                                    + item.pdo_eo_remarks));
-                            }
-                            if (item.pdo_current_status === "CLOSED_BY_PDO") {
-                                $item.append($("<button type='button'></button>").text(t("Reopen"))
-                                    .on("click", function () {
-                                        var $button = $(this).prop("disabled", true);
-                                        $.ajax({
-                                            url: "citizen", type: "POST", contentType: "application/json",
-                                            data: JSON.stringify({action: "reopen", ticketId: item.pdo_ticket_id, csrfToken: csrfToken})
-                                        }).done(function (result) {
-                                            if (result && result.success) {
-                                                loadHistory();
-                                            } else {
-                                                showNotice($("#historyNotice"), "error", t("This complaint cannot be reopened."));
-                                            }
-                                        }).fail(function () {
-                                            showNotice($("#historyNotice"), "error", t("Could not reopen the complaint."));
-                                        }).always(function () {
-                                            $button.prop("disabled", false);
-                                        });
-                                    }));
-                            }
-                            $("#historyList").append($item);
+                            var $ticket = $("<button type='button' class='ticket'></button>").text(item.pdo_ticket_id)
+                                .on("click", function () { showTicket(item, $ticket); });
+                            $("#historyList").append($ticket);
+                            if (selectedTicket === item.pdo_ticket_id) showTicket(item, $ticket);
                         });
                     }).fail(function () {
-                        showNotice($("#historyNotice"), "error", t("Could not load your complaints. Please try again."));
+                        if (version === historyVersion) {
+                            showNotice($("#profileNotice, #historyNotice"), "error", t("Could not load your complaints. Please try again."));
+                        }
                     });
+                }
+
+                // Keep the citizen-facing order and wording stable while
+                // submitting the legacy values expected by the database.
+                var categoryOrder = [
+                    {value: "Rural Drinking Water", label: "Rural Drinking Water"},
+                    {value: "VB GRAM G", label: "V-B Gram (NAREGA)"},
+                    {value: "E - Swattu", label: "E - Swattu"},
+                    {value: "Rural Sanitation", label: "Rural Sanitation"},
+                    {value: "Other Complaints", label: "Others"}
+                ];
+
+                function showTicket(item, $ticket) {
+                    var owner = citizenAccount;
+                    $("#historyList, #historyNotice").hide();
+                    var $back = $("<button type='button'></button>").text(t("Back to tickets")).on("click", function () {
+                        $("#ticketDetail, #historyNotice").hide();
+                        $("#historyList").show();
+                        $ticket.trigger("focus");
+                    });
+                    var category = categoryOrder.find(function (option) {
+                        return option.value.toLowerCase() === String(item.issue_category || "").trim().toLowerCase();
+                    });
+                    var $item = $("<div class='history-item'></div>");
+                    $item.append($("<strong></strong>").text(t("Ticket ") + item.pdo_ticket_id));
+                    $item.append($("<div></div>").text(t("Status: ") + complaintStatus(item)));
+                    $item.append($("<div></div>").text(t("Category: ") + t(category ? category.label : item.issue_category || "")));
+                    $item.append($("<div></div>").text(t("Location: ") + citizenOptionLabel(item.pdo_taluka) + " / " + citizenOptionLabel(item.pdo_gram_panchayat)));
+                    $item.append($("<div></div>").text(t("Submitted: ") + (item.pdo_creation_date || "")));
+                    if (item.pdo_complaint_remarks) {
+                        $item.append($("<p></p>").text(item.pdo_complaint_remarks));
+                    }
+                    if (item.pdo_pdo_remark) {
+                        $item.append($("<p></p>").text(t("Officer remarks: ") + item.pdo_pdo_remark));
+                    }
+                    if (item.pdo_current_status === "PDO_REWORK_PENDING"
+                            && String(item.pdo_complaint_status || "").indexOf("Rejected by") === 0
+                            && item.pdo_eo_remarks) {
+                        $item.append($("<p></p>").text(
+                            t(rwsOfficer(item) ? "AEE remarks: " : "EO remarks: ")
+                            + item.pdo_eo_remarks));
+                    }
+                    if (item.pdo_current_status === "CLOSED_BY_PDO") {
+                        $item.append($("<p class='hint'></p>").text(t(item.can_reopen === true
+                            ? "You can reopen a complaint only once, within 7 days of officer closure."
+                            : "This complaint cannot be reopened.")));
+                    }
+                    if (item.can_reopen === true) {
+                        $item.append($("<button type='button'></button>").text(t("Reopen"))
+                            .on("click", function () {
+                                var $button = $(this).prop("disabled", true);
+                                $.ajax({
+                                    url: "citizen", type: "POST", contentType: "application/json",
+                                    data: JSON.stringify({action: "reopen", ticketId: item.pdo_ticket_id, csrfToken: csrfToken})
+                                }).done(function (result) {
+                                    if (owner !== citizenAccount) return;
+                                    if (result && result.success) {
+                                        loadHistory(item.pdo_ticket_id);
+                                    } else {
+                                        item.can_reopen = false;
+                                        $button.remove();
+                                        $item.find(".hint").text(t("This complaint cannot be reopened."));
+                                    }
+                                }).fail(function () {
+                                    if (owner !== citizenAccount) return;
+                                    showNotice($("#historyNotice"), "error", t("Could not reopen the complaint."));
+                                }).always(function () {
+                                    $button.prop("disabled", false);
+                                });
+                            }));
+                    }
+                    $("#ticketDetail").empty().append($back, $item).show();
+                    $back.trigger("focus");
                 }
 
                 function loadOptions(action, data, $select, placeholder) {
@@ -332,15 +480,6 @@
                             throw new Error(response && response.result ? response.result : "Could not load options");
                         }
                         if (action === "categories") {
-                            // Keep the citizen-facing order and wording stable while
-                            // submitting the legacy values expected by the database.
-                            var categoryOrder = [
-                                {value: "Rural Drinking Water", label: "Rural Drinking Water"},
-                                {value: "VB GRAM G", label: "V-B Gram (NAREGA)"},
-                                {value: "E - Swattu", label: "E - Swattu"},
-                                {value: "Rural Sanitation", label: "Rural Sanitation"},
-                                {value: "Other Complaints", label: "Others"}
-                            ];
                             var available = {};
                             response.result.forEach(function (value) {
                                 var key = String(value || "").trim().toLowerCase();
@@ -427,11 +566,11 @@
                             setAuthMode("login");
                             window.scrollTo({top: 0, behavior: "smooth"});
                         } else {
-                            showNotice($("#accountNotice"), "error",
+                            showNotice($("#profileNotice"), "error",
                                 response && response.result ? response.result : t("Could not sign out."));
                         }
                     }).fail(function () {
-                        showNotice($("#accountNotice"), "error", t("Could not sign out. Please refresh the page."));
+                        showNotice($("#profileNotice"), "error", t("Could not sign out. Please refresh the page."));
                     });
                 });
 
@@ -451,15 +590,25 @@
                     event.preventDefault();
                     var $button = $("#submitButton").prop("disabled", true);
                     var $notice = $("#submitNotice").removeClass("error success").hide();
-                    var description = $("#description").val() || "";
-                    var wordCount = description.trim() ? description.trim().split(/\s+/).length : 0;
-                    if (wordCount > 300) {
-                        showNotice($notice, "error", t("Complaint description must not exceed 300 words."));
+                    if (descriptionBox.value.length > descriptionBox.maxLength) {
+                        showNotice($notice, "error", t("Complaint description must not exceed 300 characters."));
                         $button.prop("disabled", false);
                         return;
                     }
+                    var submitter = citizenAccount;
                     attachmentCompression.then(function () {
+                    if (submitter !== citizenAccount) return;
                     var body = new FormData(this);
+                    var files = body.getAll("attachments").filter(function (file) { return file.size > 0; });
+                    if (files.filter(function (file) { return file.type.startsWith("image/"); }).length > 4) {
+                        throw new Error("Up to four photos per complaint.");
+                    }
+                    if (files.filter(function (file) { return file.type.startsWith("audio/"); }).length > 1) {
+                        throw new Error("Only one voice note is allowed per complaint.");
+                    }
+                    if (files.reduce(function (bytes, file) { return bytes + file.size; }, 0) > 5 * 1024 * 1024) {
+                        throw new Error("Photos and voice note must total no more than 5 MB.");
+                    }
                     body.append("action", "submit");
                     body.set("csrfToken", csrfToken);
                     $.ajax({
@@ -469,6 +618,7 @@
                         processData: false,
                         contentType: false
                     }).done(function (response) {
+                        if (submitter !== citizenAccount) return;
                         if (!response || !response.success) {
                             $notice.addClass("error").text(response && response.result ? response.result : t("Could not register complaint.")).show();
                             return;
@@ -488,8 +638,9 @@
                         $("#gramPanchayat").prop("disabled", true).html("<option value=''>" + t("Select Taluka first") + "</option>");
                         loadHistory();
                     }).fail(function (xhr) {
+                        if (submitter !== citizenAccount) return;
                         var response = xhr.responseJSON;
-                        $notice.addClass("error").text(response && response.result ? response.result : t("Could not register complaint. Please try again.")).show();
+                        showNotice($notice, "error", response && response.result ? response.result : "Could not register complaint. Please try again.");
                     }).always(function () {
                         $button.prop("disabled", false);
                     });

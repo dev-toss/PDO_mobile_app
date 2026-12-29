@@ -44,6 +44,27 @@ void main() {
     expect(find.text('ಗ್ರಾಮಫೋನ್ ಚಿತ್ರದುರ್ಗ'), findsNothing);
   });
 
+  testWidgets('officer forgot-password link uses the selected language', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: OfficerLoginScreen(kannada: true, restoreSession: false),
+      ),
+    );
+
+    final kannadaLink = find.widgetWithText(TextButton, 'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದೀರಾ?');
+    expect(kannadaLink, findsOneWidget);
+    expect(tester.widget<TextButton>(kannadaLink).onPressed, isNotNull);
+    expect(find.text('Forgot password?'), findsNothing);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: OfficerLoginScreen(restoreSession: false)),
+    );
+    expect(find.widgetWithText(TextButton, 'Forgot password?'), findsOneWidget);
+    expect(kannadaLink, findsNothing);
+  });
+
   testWidgets('officer role dropdown exposes separate RWS roles', (
     tester,
   ) async {

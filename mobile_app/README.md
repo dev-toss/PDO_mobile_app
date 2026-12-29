@@ -20,6 +20,10 @@ The officer sign-in role selector is a dropdown with separate `PDO`, `EO`, `CEO`
 AEE opens the EO dashboard family, and EE opens the CEO monitoring family. The
 existing PDO, EO and CEO destinations remain unchanged.
 
+The officer sign-in password reset link follows the home-screen language selection.
+
+On **New complaint**, the Android WebView displays selected photos in a responsive grid. Each preview shows the whole image and a **Remove** button, without a filename. Removing a photo also removes it from the upload. Each complaint allows four photos plus one voice note, up to 5 MB combined. Update both the hosted WAR and the APK; older APKs stop at four files total.
+
 ## Build and deliver a release APK
 
 Run from this directory:

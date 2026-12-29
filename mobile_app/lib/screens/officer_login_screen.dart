@@ -298,7 +298,7 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
                           child: Text(
                             tr(
                               'Forgot password?',
-                              'à²ªà²¾à²¸à³à²µà²°à³à²¡à³ à²®à²°à³†à²¤à²¿à²¦à³à²¦à³€à²°à²¾?',
+                              'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದೀರಾ?',
                             ),
                           ),
                         ),

@@ -40,8 +40,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 @MultipartConfig(
-        maxFileSize = 10 * 1024 * 1024,
-        maxRequestSize = 25 * 1024 * 1024
+        maxFileSize = CitizenComplaintServlet.MAX_ATTACHMENT_BYTES,
+        maxRequestSize = CitizenComplaintServlet.MAX_ATTACHMENT_BYTES + 1024 * 1024 // multipart overhead
 )
 public class CitizenComplaintServlet extends HttpServlet {
 
@@ -54,6 +54,8 @@ public class CitizenComplaintServlet extends HttpServlet {
     private static final String SESSION_CSRF_TOKEN = "citizenCsrfToken";
     private static final byte[] DUMMY_PASSWORD_SALT = new byte[PASSWORD_SALT_BYTES];
     private static final long MAX_PHOTO_BYTES = 200L * 1024L;
+    static final long MAX_ATTACHMENT_BYTES = 5L * 1024 * 1024;
+    private static final String SIZE_ERROR = "Photos and voice note must total no more than 5 MB.";
 
     private static final Map<String, String> ALLOWED_MEDIA_TYPES = new HashMap<String, String>();
 
@@ -146,6 +148,12 @@ public class CitizenComplaintServlet extends HttpServlet {
     }
 
     private JSONObject createComplaint(HttpServletRequest request) throws Exception {
+        Collection<Part> parts;
+        try {
+            parts = request.getParts();
+        } catch (IllegalStateException tooLarge) {
+            throw new IllegalArgumentException(SIZE_ERROR, tooLarge);
+        }
         if (!"submit".equals(value(request, "action"))) {
             return response(false, "Unknown complaint action");
         }
@@ -162,7 +170,8 @@ public class CitizenComplaintServlet extends HttpServlet {
         String taluka = value(request, "taluka");
         String gramPanchayat = value(request, "gramPanchayat");
         String category = value(request, "category");
-        String description = value(request, "description");
+        // Multipart forms encode textarea newlines as CRLF; the browser counts each as one.
+        String description = value(request, "description").replace("\r\n", "\n").replace('\r', '\n');
 
         if (!phone.matches("[0-9]{10}")) {
             return response(false, "Enter a valid 10-digit mobile number");
@@ -176,11 +185,11 @@ public class CitizenComplaintServlet extends HttpServlet {
         if (description.isEmpty()) {
             return response(false, "Enter complaint details");
         }
-        if (wordCount(description) > 300) {
-            return response(false, "Complaint description must not exceed 300 words.");
+        if (description.length() > 300) {
+            return response(false, "Complaint description must not exceed 300 characters.");
         }
 
-        List<Part> attachmentParts = getAttachments(request);
+        List<Part> attachmentParts = getAttachments(parts);
         byte[] tokenBytes = new byte[32];
         SECURE_RANDOM.nextBytes(tokenBytes);
         String accessCode = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
@@ -239,9 +248,10 @@ public class CitizenComplaintServlet extends HttpServlet {
         return false;
     }
 
-    private List<Part> getAttachments(HttpServletRequest request) throws IOException, ServletException {
+    private List<Part> getAttachments(Collection<Part> parts) throws IOException {
         List<Part> attachments = new ArrayList<Part>();
-        Collection<Part> parts = request.getParts();
+        int photos = 0;
+        int voiceNotes = 0;
         long totalSize = 0;
         for (Part part : parts) {
             if (!"attachments".equals(part.getName()) || part.getSize() == 0) {
@@ -251,17 +261,21 @@ public class CitizenComplaintServlet extends HttpServlet {
             if (normalizedType == null) {
                 throw new IllegalArgumentException("Only image and audio attachments are supported");
             }
-            if (normalizedType.startsWith("image/") && part.getSize() > MAX_PHOTO_BYTES) {
-                throw new IllegalArgumentException("Each photo must be 200 KB or smaller");
+            if (normalizedType.startsWith("image/")) {
+                if (++photos > 4) {
+                    throw new IllegalArgumentException("Up to four photos per complaint.");
+                }
+                if (part.getSize() > MAX_PHOTO_BYTES) {
+                    throw new IllegalArgumentException("Each photo must be 200 KB or smaller");
+                }
+            } else if (++voiceNotes > 1) {
+                throw new IllegalArgumentException("Only one voice note is allowed per complaint.");
             }
             totalSize += part.getSize();
+            if (totalSize > MAX_ATTACHMENT_BYTES) {
+                throw new IllegalArgumentException(SIZE_ERROR);
+            }
             attachments.add(part);
-        }
-        if (attachments.size() > 4) {
-            throw new IllegalArgumentException("Attach no more than four files");
-        }
-        if (totalSize > 20 * 1024 * 1024) {
-            throw new IllegalArgumentException("Attachments must total no more than 20 MB");
         }
         return attachments;
     }
@@ -409,6 +423,21 @@ public class CitizenComplaintServlet extends HttpServlet {
         return details;
     }
 
+    private static boolean isResolved(String status) {
+        switch (status.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "CLOSED_BY_PDO":
+            case "APPROVED_AND_CLOSED":
+            case "CEO_ACTION_TAKEN":
+            case "CLOSED BY PDO":
+            case "CEO CLOSED":
+            case "APPROVED":
+            case "CLOSED":
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private JSONObject accountHistory(HttpServletRequest request) throws Exception {
         CitizenAccount account = getAuthenticatedAccount(request.getSession(false));
         if (account == null) {
@@ -418,14 +447,15 @@ public class CitizenComplaintServlet extends HttpServlet {
         String sql = "SELECT c.pdo_ticket_id, c.issue_category, c.pdo_taluka, "
                 + "c.pdo_gram_panchayat, c.pdo_complaint_remarks, c.pdo_creation_date, "
                 + "c.pdo_current_status, c.pdo_complaint_status, c.pdo_pdo_assigned, "
-                + "c.pdo_eo_remarks, "
+                + "c.pdo_pdo_remark, c.pdo_eo_remarks, "
+                + "CASE WHEN " + MobileComplaintWorkflow.CAN_REOPEN_SQL + " THEN 1 ELSE 0 END AS can_reopen, "
                 + "(SELECT v.rws_engineer_designation FROM pdo_village_data_new v "
                 + "WHERE v.pdo_taluka = c.pdo_taluka "
                 + "AND v.pdo_gram_panchayat = c.pdo_gram_panchayat "
                 + "AND v.pdo_enabled = '1' LIMIT 1) AS rws_engineer_designation "
                 + "FROM pdo_crm_data c WHERE c.pdo_citizen_account_id = ? "
                 + "AND c.pdo_submission_source = 'CITIZEN' "
-                + "ORDER BY c.pdo_creation_date DESC LIMIT 50";
+                + "ORDER BY c.pdo_creation_date DESC";
         try (Connection conn = Config.getConnection()) {
             if (conn == null) {
                 throw new IllegalStateException("Database connection unavailable");
@@ -434,16 +464,29 @@ public class CitizenComplaintServlet extends HttpServlet {
                 stmt.setLong(1, account.id);
                 try (ResultSet rs = stmt.executeQuery()) {
                     JSONArray complaints = new JSONArray();
+                    int resolved = 0;
                     while (rs.next()) {
                         JSONObject complaint = new JSONObject();
                         ResultSetMetaData metadata = rs.getMetaData();
                         for (int i = 1; i <= metadata.getColumnCount(); i++) {
-                            String value = rs.getString(i);
-                            complaint.put(metadata.getColumnLabel(i), value == null ? "" : value);
+                            String column = metadata.getColumnLabel(i);
+                            if ("can_reopen".equalsIgnoreCase(column)) {
+                                complaint.put("can_reopen", rs.getBoolean(i));
+                            } else {
+                                String value = rs.getString(i);
+                                complaint.put(column, value == null ? "" : value);
+                            }
+                        }
+                        if (isResolved(complaint.optString("pdo_current_status"))) {
+                            resolved++;
                         }
                         complaints.put(complaint);
                     }
-                    return response(true, complaints);
+                    JSONObject counts = new JSONObject();
+                    counts.put("total", complaints.length());
+                    counts.put("resolved", resolved);
+                    counts.put("pending", complaints.length() - resolved);
+                    return response(true, complaints).put("counts", counts);
                 }
             }
         }
@@ -665,11 +708,6 @@ public class CitizenComplaintServlet extends HttpServlet {
             hex.append(String.format("%02x", b & 0xff));
         }
         return hex.toString();
-    }
-
-    private int wordCount(String value) {
-        String trimmed = value == null ? "" : value.trim();
-        return trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
     }
 
     private JSONObject readJson(HttpServletRequest request) throws IOException {

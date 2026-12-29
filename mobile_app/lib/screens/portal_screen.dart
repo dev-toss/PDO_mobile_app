@@ -60,7 +60,10 @@ const _photoControls = r'''
     fontWeight: '650', cursor: 'pointer', textAlign: 'center'
   });
   const photos = document.createElement('div');
-  Object.assign(photos.style, { marginTop: '8px' });
+  Object.assign(photos.style, {
+    display: 'grid', gap: '8px', marginTop: '8px',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 116px), 1fr))'
+  });
   photoBox.append(button, photos);
   const voiceBox = document.createElement('div');
   voiceBox.id = 'gramaphone-voice-box';
@@ -98,17 +101,11 @@ const _photoControls = r'''
     }
     voicePreview.replaceChildren();
   }
-  function atLimit() {
-    if (photos.querySelectorAll('img').length + voicePreview.querySelectorAll('audio').length < 4) return false;
-    alert(label('Up to four attachments per complaint.', 'ಪ್ರತಿ ದೂರಿಗೆ ಗರಿಷ್ಠ ನಾಲ್ಕು ಲಗತ್ತುಗಳನ್ನು ಸೇರಿಸಬಹುದು.'));
-    return true;
-  }
   voiceButton.onclick = () => {
     if (voicePreview.querySelector('audio')) {
       alert(label('Only one voice note is allowed per complaint.', 'ಪ್ರತಿ ದೂರಿಗೆ ಒಂದೇ ಧ್ವನಿ ಟಿಪ್ಪಣಿ ಸೇರಿಸಬಹುದು.'));
       return;
     }
-    if (atLimit()) return;
     const field = document.createElement('input');
     field.type = 'file';
     field.name = 'attachments';
@@ -136,28 +133,35 @@ const _photoControls = r'''
   if (after && after.labels[0]) after.labels[0].textContent = label('Take after photo', '\u0ca8\u0c82\u0ca4\u0cb0 \u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf');
   button.textContent = label('Take/upload photo', '\u0cab\u0ccb\u0c9f\u0ccb \u0ca4\u0cc6\u0c97\u0cc6\u0caf\u0cbf\u0cb0\u0cbf/\u0c85\u0caa\u0ccd\u0cb2\u0ccb\u0ca1\u0ccd \u0cae\u0cbe\u0ca1\u0cbf');
   button.onclick = () => {
-    if (atLimit()) return;
+    if (photos.querySelectorAll('img').length >= 4) {
+      alert(label('Up to four photos per complaint.', 'ಪ್ರತಿ ದೂರಿಗೆ ಗರಿಷ್ಠ ನಾಲ್ಕು ಫೋಟೋಗಳನ್ನು ಸೇರಿಸಬಹುದು.'));
+      return;
+    }
     const field = document.createElement('input');
     field.type = 'file';
     field.name = 'attachments';
     field.accept = 'application/x-gramaphone-complaint';
     field.hidden = true;
     const row = document.createElement('div');
+    row.hidden = true;
     row.append(field);
     photos.append(row);
     field.oncancel = () => row.remove();
     field.onchange = () => {
       if (!field.files.length) { row.remove(); return; }
       const preview = document.createElement('img');
+      preview.alt = label('Complaint photo', 'ದೂರಿನ ಫೋಟೋ');
       preview.src = URL.createObjectURL(field.files[0]);
       preview.style.cssText =
-          'display:block;width:100%;max-height:180px;object-fit:contain;' +
-          'margin-bottom:8px;border-radius:6px';
+          'display:block;width:100%;height:156px;object-fit:contain;' +
+          'margin-bottom:6px;border-radius:6px;background:#faf6eb';
       const remove = document.createElement('button');
       remove.type = 'button';
+      remove.style.cssText = 'width:100%;min-height:44px;padding:8px 4px';
       remove.textContent = label('Remove', 'ತೆಗೆದುಹಾಕಿ');
       remove.onclick = () => { URL.revokeObjectURL(preview.src); row.remove(); };
-      row.append(preview, document.createTextNode(field.files[0].name + ' '), remove);
+      row.append(preview, remove);
+      row.hidden = false;
     };
     field.click();
   };
