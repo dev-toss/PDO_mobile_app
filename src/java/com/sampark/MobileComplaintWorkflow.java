@@ -6,6 +6,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 final class MobileComplaintWorkflow {
+    static final String RECEIVED = "PDO_ACCEPTANCE_PENDING";
+    static final String ACCEPTED = "PDO_RESOLUTION_PENDING";
+    static final String IN_PROCESS = "PDO_IN_PROCESS";
+    static final String NOT_APPLICABLE = "NOT_APPLICABLE";
     static final String CLOSED = "CLOSED_BY_PDO";
     static final String REWORK = "PDO_REWORK_PENDING";
     static final String REVIEW = "EO_REVIEW_PENDING";
@@ -97,23 +101,45 @@ final class MobileComplaintWorkflow {
         }
     }
 
-    static String complete(Connection conn, String ticketId, String actor, String remarks,
-            String afterPath, boolean rework) throws SQLException {
-        String next = rework ? REVIEW : CLOSED;
+    static String nextStatus(String prior, String choice) {
+        if (ACCEPTED.equals(prior) && "In Process".equals(choice)) return IN_PROCESS;
+        if (IN_PROCESS.equals(prior) && "Not Applicable".equals(choice)) return NOT_APPLICABLE;
+        if (IN_PROCESS.equals(prior) && "Resolved".equals(choice)) return CLOSED;
+        if (REWORK.equals(prior) && "Resolved_Reworked".equals(choice)) return REVIEW;
+        throw new IllegalStateException("This update is not allowed at the current stage. Refresh the ticket.");
+    }
+
+    static void update(Connection conn, String ticketId, String actor, String prior, String choice,
+            String remarks, String beforePath, String afterPath) throws SQLException {
+        String next = nextStatus(prior, choice);
+        if (remarks.trim().isEmpty() || remarks.length() > 500) {
+            throw new IllegalArgumentException(NOT_APPLICABLE.equals(next)
+                    ? "Enter a reason for Not Applicable (up to 500 characters)."
+                    : "Enter remarks (up to 500 characters).");
+        }
+        boolean rework = REVIEW.equals(next);
+        boolean progress = IN_PROCESS.equals(next);
+        if (progress && !afterPath.isEmpty()) {
+            throw new IllegalArgumentException("After photos are for final updates only.");
+        }
         String suffix = rework ? "_2" : "";
-        String prior = rework ? REWORK : "PDO_RESOLUTION_PENDING";
         String sql = "UPDATE pdo_crm_data SET pdo_current_status=?,pdo_complaint_status=?,"
-                + "pdo_pdo_remark=?,pdo_resolution_date=NOW(),pdo_last_modified_at=NOW(),pdo_last_modified_by=?"
+                + "pdo_pdo_remark=?,pdo_last_modified_at=NOW(),pdo_last_modified_by=?"
+                + (progress ? "" : ",pdo_resolution_date=NOW()")
                 + (rework ? ",pdo_eo_assigned_date=NOW()" : "")
+                + (beforePath.isEmpty() ? "" : ",pdo_before_image_path" + suffix
+                        + "=?,pdo_before_image_captured_at" + suffix + "=NOW()")
                 + (afterPath.isEmpty() ? "" : ",pdo_after_image_path" + suffix
                         + "=?,pdo_after_image_captured_at" + suffix + "=NOW()")
-                + " WHERE pdo_ticket_id=? AND pdo_current_status=? AND pdo_pdo_mobile_number=?";
+                + " WHERE pdo_ticket_id=? AND pdo_current_status=? AND pdo_pdo_mobile_number=?"
+                + (rework ? "" : " AND pdo_accepted_date IS NOT NULL AND pdo_resolution_date IS NULL");
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, next);
-            stmt.setString(2, rework ? "Resolved_Reworked" : "Closed by PDO");
+            stmt.setString(2, CLOSED.equals(next) ? "Closed by PDO" : choice);
             stmt.setString(3, remarks);
             stmt.setString(4, actor);
             int index = 5;
+            if (!beforePath.isEmpty()) stmt.setString(index++, beforePath);
             if (!afterPath.isEmpty()) stmt.setString(index++, afterPath);
             stmt.setString(index++, ticketId);
             stmt.setString(index++, prior);
@@ -121,7 +147,13 @@ final class MobileComplaintWorkflow {
             if (stmt.executeUpdate() != 1) throw new IllegalStateException("Ticket is not awaiting work from the assigned officer.");
         }
         snapshot(conn, ticketId, actor);
-        return next;
+        if (!beforePath.isEmpty()) TicketAudit.record(conn, ticketId, "BEFORE_PHOTO_UPLOADED",
+                actor, prior, prior, "BEFORE", beforePath);
+        if (!afterPath.isEmpty()) TicketAudit.record(conn, ticketId, "AFTER_PHOTO_UPLOADED",
+                actor, prior, prior, "AFTER", afterPath);
+        String event = progress ? "PDO_IN_PROCESS" : rework ? "PDO_REWORK_SUBMITTED"
+                : NOT_APPLICABLE.equals(next) ? "PDO_NOT_APPLICABLE" : "PDO_CLOSED";
+        TicketAudit.record(conn, ticketId, event, actor, prior, next, null, null);
     }
 
     static boolean reopen(Connection conn, String ticketId, long citizenId, String actor) throws SQLException {

@@ -103,12 +103,12 @@ public class Api extends HttpServlet {
                 }
             }
 
-            if ("sp_data_eo_rtm".equalsIgnoreCase(procedureName)
+            if ("sp_data_pdo_rtm".equalsIgnoreCase(procedureName)
+                    || "sp_data_eo_rtm".equalsIgnoreCase(procedureName)
                     || "sp_data_ceo_rtm".equalsIgnoreCase(procedureName)) {
                 boolean includeReviewOverdue = "AEE".equalsIgnoreCase(role)
                         || "EE".equalsIgnoreCase(role) || "CEO".equalsIgnoreCase(role);
-                DashboardOverdue.includeUpstream(conn, colArray, list,
-                        includeReviewOverdue);
+                DashboardOverdue.applyWorkflow(conn, colArray, list, procedureName, includeReviewOverdue);
             }
 
             JSONObject finalData = new JSONObject();

@@ -2,15 +2,15 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
         <title>KARNATAKA PDO CRM</title>
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-        <script src="assets/js/mobile-table-cards.js?v=2"></script>
-        <script src="assets/js/officer-dashboard-labels.js?v=2"></script>
+        <script src="assets/js/mobile-table-cards.js?v=4"></script>
+        <script src="assets/js/officer-dashboard-labels.js?v=4"></script>
         <link rel="stylesheet" href="assets/css/gramaphone-theme.css">
-        <link rel="stylesheet" href="assets/css/officer-dashboard.css">
-        <link rel="stylesheet" href="assets/css/ticket-history.css">
+        <link rel="stylesheet" href="assets/css/officer-dashboard.css?v=4">
+        <link rel="stylesheet" href="assets/css/ticket-history.css?v=3">
         <script src="assets/js/ticket-history.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
@@ -27,8 +27,24 @@
                     <span class="stat-value" id="statAssigned">0</span>
                 </button>
                 <button type="button" aria-pressed="false" class="stat-card assigned" data-stage="New Citizen">
-                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#person"/></svg></span>New Citizen</span>
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#person"/></svg></span>New Complaints</span>
                     <span class="stat-value" id="statNewCitizen">0</span>
+                </button>
+                <button type="button" aria-pressed="false" class="stat-card accepted" data-stage="Accepted">
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#check"/></svg></span>Accepted</span>
+                    <span class="stat-value" id="statAccepted">0</span>
+                </button>
+                <button type="button" aria-pressed="false" class="stat-card in-process" data-stage="In Process">
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#clock"/></svg></span>In Process</span>
+                    <span class="stat-value" id="statInProcess">0</span>
+                </button>
+                <button type="button" aria-pressed="false" class="stat-card resolved" data-stage="Resolved">
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#check"/></svg></span>Resolved</span>
+                    <span class="stat-value" id="statResolved">0</span>
+                </button>
+                <button type="button" aria-pressed="false" class="stat-card not-applicable" data-stage="Not Applicable">
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#clear"/></svg></span>Not Applicable</span>
+                    <span class="stat-value" id="statNotApplicable">0</span>
                 </button>
                 <button type="button" aria-pressed="false" class="stat-card approved" data-stage="Approved">
                     <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#check"/></svg></span>Approved</span>
@@ -47,25 +63,29 @@
             <div class="panel">
 
                 <div class="filters">
-                    <div class="date-range-fields">
-                        <div class="field">
-                            <label for="fStartDate">Start Date</label>
-                            <input type="date" id="fStartDate" />
+                    <div class="search-row">
+                        <input type="search" id="fSearch" aria-label="Search by mobile number or ticket ID"
+                               placeholder="Mobile or ticket ID" enterkeyhint="search" />
+                        <button type="button" id="filterToggle" class="btn btn-outline"
+                                aria-controls="extraFilters" aria-expanded="false">Filters<span id="filterCount"></span></button>
+                    </div>
+                    <div id="extraFilters" hidden>
+                        <div class="date-range-fields">
+                            <div class="field">
+                                <label for="fStartDate">Start Date</label>
+                                <input type="date" id="fStartDate" />
+                            </div>
+                            <div class="field">
+                                <label for="fEndDate">End Date</label>
+                                <input type="date" id="fEndDate" />
+                            </div>
                         </div>
-                        <div class="field">
-                            <label for="fEndDate">End Date</label>
-                            <input type="date" id="fEndDate" />
-                        </div>
-                    </div>
-                    <div class="field search-field">
-                        <label for="fSearch">Search</label>
-                        <input type="text" id="fSearch" placeholder="Mobile number or Ticket ID" />
-                    </div>
-                    <div class="field">
-                        <label for="fCategory">Category</label>
-                        <select id="fCategory"><option value="">Select</option></select>
-                    </div>
 
+                        <div class="field">
+                            <label for="fCategory">Category</label>
+                            <select id="fCategory"><option value="">Select</option></select>
+                        </div>
+                    </div>
                     <div class="filters-actions">
                         <button class="btn btn-primary" id="btnApply"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#search"/></svg> Apply</button>
                         <button class="btn btn-outline" id="btnClear"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#clear"/></svg> Clear</button>
@@ -75,25 +95,26 @@
 
                 <div class="loading-bar" id="loadingBar"><span></span></div>
 
-                <div class="table-scroll">
-                    <table class="data-table" id="dataTable">
-                        <thead><tr id="tableHeadRow"></tr></thead>
-                        <tbody id="tableBody"></tbody>
-                    </table>
+                <div class="results">
+                    <div class="result-tools">
+                        <span id="pageInfo" aria-live="polite">0–0 of 0</span>
+                        <select id="sortField" aria-label="Sort complaints by"><option value="">Sort by</option></select>
+                        <button type="button" class="btn-icon" id="sortDirection" aria-label="Sort descending" disabled>↑</button>
+                    </div>
+                    <div id="mobileComplaintList"></div>
                     <div class="empty-state" id="emptyState" style="display:none;">No data to display</div>
                 </div>
 
                 <div class="pagination">
-                    <span>Rows per page:</span>
+                    <label for="rowsPerPage">Per page</label>
                     <select id="rowsPerPage">
                         <option value="5">5</option>
                         <option value="10">10</option>
                         <option value="25">25</option>
                         <option value="50">50</option>
                     </select>
-                    <span id="pageInfo">0–0 of 0</span>
-                    <button id="prevPage">&#8592;</button>
-                    <button id="nextPage">&#8594;</button>
+                    <button id="prevPage" aria-label="Previous page">&#8592;</button>
+                    <button id="nextPage" aria-label="Next page">&#8594;</button>
                 </div>
 
             </div>
@@ -177,14 +198,10 @@
 
                 var columns = [];
                 var rows = [];
-                var page = 1;
-                var pageSize = 5;
 
                 var currentTicketId = null;
                 var currentRow = null;
 
-                var sortColumn = null;
-                var sortDirection = "asc";
 
                 var activeStage = "Assigned";
                 var allRows = [];
@@ -193,7 +210,8 @@
                 var menuRow = null;
 
                 function isDecidedStatus(status) {
-                    return status === "Closed" || status === "Rejected by EO"
+                    return status === "Closed" || status === "NOT_APPLICABLE" || status === "CLOSED_BY_PDO"
+                            || status === "APPROVED_AND_CLOSED" || status === "Rejected by EO"
                             || status === "Rejected by AEE" || status === "Escalated to CEO";
                 }
 
@@ -291,10 +309,7 @@
                         }
                         return passStage && passSla && passCategory;
                     });
-                    sortColumn = null;
-                    sortDirection = "asc";
-                    page = 1;
-                    renderTable();
+                    updateCards(rows, columns, allRows);
                     computeStats();
                 }
 
@@ -303,11 +318,14 @@
                 }
 
                 function computeStats() {
-                    var counts = {"Assigned": 0, "Approved": 0, "Rejected": 0};
+                    var counts = {"Assigned": 0, "Approved": 0, "Rejected": 0, "Accepted": 0,
+                        "In Process": 0, "Resolved": 0, "Not Applicable": 0};
                     var newCitizen = 0;
                     var breach = 0;
 
+                    var category = $("#fCategory").val();
                     allRows.forEach(function (r) {
+                        if (category && String(r["Issue Category"] || "").toLowerCase() !== category.toLowerCase()) return;
                         var stage = r["Ticket Stage"];
                         if (stage && Object.prototype.hasOwnProperty.call(counts, stage)) {
                             counts[stage]++;
@@ -321,50 +339,15 @@
                         }
                     });
 
+                    $("#statAccepted").text(counts.Accepted);
+                    $("#statInProcess").text(counts["In Process"]);
+                    $("#statNotApplicable").text(counts["Not Applicable"]);
+                    $("#statResolved").text(counts.Resolved);
                     $("#statAssigned").text(counts["Assigned"]);
                     $("#statApproved").text(counts["Approved"]);
                     $("#statRejected").text(counts["Rejected"]);
                     $("#statBreach").text(breach);
                     $("#statNewCitizen").text(newCitizen);
-                }
-
-                function compareValues(a, b) {
-                    var va = a == null ? "" : a;
-                    var vb = b == null ? "" : b;
-
-                    var na = parseFloat(va);
-                    var nb = parseFloat(vb);
-                    var bothNumeric = va !== "" && vb !== "" && !isNaN(na) && !isNaN(nb);
-
-                    if (bothNumeric) {
-                        return na - nb;
-                    }
-
-                    var da = Date.parse(va);
-                    var db = Date.parse(vb);
-                    var bothDates = va !== "" && vb !== "" && !isNaN(da) && !isNaN(db) && /\d{4}-\d{2}-\d{2}/.test(String(va));
-                    if (bothDates) {
-                        return da - db;
-                    }
-
-                    return String(va).toLowerCase().localeCompare(String(vb).toLowerCase());
-                }
-
-                function sortByColumn(colName) {
-                    if (sortColumn === colName) {
-                        sortDirection = sortDirection === "asc" ? "desc" : "asc";
-                    } else {
-                        sortColumn = colName;
-                        sortDirection = "asc";
-                    }
-
-                    rows.sort(function (a, b) {
-                        var cmp = compareValues(a[colName], b[colName]);
-                        return sortDirection === "asc" ? cmp : -cmp;
-                    });
-
-                    page = 1;
-                    renderTable();
                 }
 
                 function stageBadge(val, row) {
@@ -374,106 +357,8 @@
                     return $('<span></span>').addClass("badge " + cls).text(v || "-");
                 }
 
-                function renderTable() {
-                    var $headRow = $("#tableHeadRow").empty();
-                    var $body = $("#tableBody").empty();
-
-                    if (!columns.length || !rows.length) {
-                        $("#dataTable").hide();
-                        $("#emptyState").show();
-                        updatePaginationInfo(0, 0, 0);
-                        return;
-                    }
-                    $("#dataTable").show();
-                    $("#emptyState").hide();
-
-                    columns.forEach(function (c) {
-                        var label = PdoDashboardLabels.columnLabel(c, allRows);
-                        if (c === "Caller Number" || c === "Caller Name") {
-                            var citizen = allRows.length > 0 && allRows.every(function (item) {
-                                return String(item["Created By"] || "").toLowerCase() === "citizen";
-                            });
-                            label = citizen
-                                ? c.replace("Caller", "Citizen")
-                                : c;
-                        }
-                        var $th = $("<th></th>").text(label);
-                        if (sortColumn === c) {
-                            $th.append($("<span></span>").addClass("sort-arrow").text(sortDirection === "asc" ? "▲" : "▼"));
-                        }
-                        $th.on("click", function () {
-                            sortByColumn(c);
-                        });
-                        $headRow.append($th);
-                    });
-
-                    var totalRows = rows.length;
-                    var maxPage = Math.max(1, Math.ceil(totalRows / pageSize));
-                    if (page > maxPage)
-                        page = maxPage;
-
-                    var start = (page - 1) * pageSize;
-                    var end = Math.min(start + pageSize, totalRows);
-                    var pageRows = rows.slice(start, end);
-
-                    pageRows.forEach(function (row) {
-                        var $tr = $("<tr></tr>");
-                        if (isOverdue(row))
-                            $tr.addClass("row-breach");
-
-                        columns.forEach(function (colName, colIndex) {
-                            var $td = $("<td></td>");
-                            if (colIndex === 1) {
-                                var $wrap = $("<span></span>").addClass("ticket-cell");
-                                var $dots = $("<button></button>").addClass("dots-btn").attr("aria-label", "Ticket actions").html("&#8942;"); // ⋮
-                                $dots.on("click", (function (r) {
-                                    return function (e, mobileAnchor) {
-                                        e.stopPropagation();
-                                        openTicketMenu(mobileAnchor || e.currentTarget, r);
-                                    };
-                                })(row));
-                                var $label = $("<span></span>").addClass("ticket-id-text").text(row[colName]);
-                                $wrap.append($dots).append($label);
-                                $td.append($wrap);
-                            } else if (colName === "Ticket Stage") {
-                                $td.append(stageBadge(row[colName], row));
-                            } else {
-                                $td.text(row[colName] != null ? row[colName] : "");
-                            }
-                            $tr.append($td);
-                        });
-                        $body.append($tr);
-                    });
-
-                    updatePaginationInfo(start + 1, end, totalRows);
-                }
-
-                function updatePaginationInfo(from, to, total) {
-                    if (total === 0) {
-                        $("#pageInfo").text("0–0 of 0");
-                    } else {
-                        $("#pageInfo").text(from + "–" + to + " of " + total);
-                    }
-                    $("#prevPage").prop("disabled", page <= 1);
-                    $("#nextPage").prop("disabled", (page * pageSize) >= total);
-                }
-
-                $("#rowsPerPage").on("change", function () {
-                    pageSize = parseInt($(this).val(), 10);
-                    page = 1;
-                    renderTable();
-                });
-
-                $("#prevPage").on("click", function () {
-                    if (page > 1) {
-                        page--;
-                        renderTable();
-                    }
-                });
-
-                $("#nextPage").on("click", function () {
-                    page++;
-                    renderTable();
+                const updateCards = createComplaintList({
+                    stageBadge, isOverdue, openTicketMenu, closeTicketMenu
                 });
 
                 $("#btnApply").on("click", function () {

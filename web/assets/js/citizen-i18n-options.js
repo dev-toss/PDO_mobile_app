@@ -4,7 +4,7 @@ Object.assign(citizenKannada, {
   "V-B Gram (NAREGA)": "\u0cb5\u0cbf-\u0cac\u0cbf \u0c97\u0ccd\u0cb0\u0cbe\u0cae (\u0ca8\u0cb0\u0cc7\u0c97\u0cbe)",
   "E - Swattu": "\u0c87 - \u0cb8\u0ccd\u0cb5\u0ca4\u0ccd\u0ca4\u0cc1",
   "Rural Sanitation": "\u0c97\u0ccd\u0cb0\u0cbe\u0cae\u0cc0\u0ca3 \u0ca8\u0cc8\u0cb0\u0ccd\u0cae\u0cb2\u0ccd\u0caf",
-  "Others": "\u0c87\u0ca4\u0cb0\u0cc6",
+  "Other Complaints": "ಇತರೆ ದೂರುಗಳು",
   "Maximum 300 characters.": "ಗರಿಷ್ಠ 300 ಅಕ್ಷರಗಳು.",
   "Complaint description must not exceed 300 characters.": "ದೂರಿನ ವಿವರವು 300 ಅಕ್ಷರಗಳನ್ನು ಮೀರಬಾರದು.",
   "complaint description:- Use keyboard mic icon or Type manually": "ದೂರಿನ ವಿವರ:- ಕೀಬೋರ್ಡ್‌ನ ಮೈಕ್ ಐಕಾನ್ ಬಳಸಿ ಅಥವಾ ಸ್ವತಃ ಟೈಪ್ ಮಾಡಿ"

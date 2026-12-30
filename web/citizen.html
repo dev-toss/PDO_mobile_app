@@ -2,13 +2,13 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
         <title>Citizen Complaint | Karnataka PDO CRM</title>
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="assets/js/photo-compression.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
-        <script src="assets/js/citizen-i18n.js"></script>
-        <script src="assets/js/citizen-i18n-options.js"></script>
+        <script src="assets/js/citizen-i18n.js?v=4"></script>
+        <script src="assets/js/citizen-i18n-options.js?v=2"></script>
         <link rel="stylesheet" href="assets/css/gramaphone-theme.css">
         <style>
             header {
@@ -18,23 +18,24 @@
                 font-size: 1.1rem;
                 font-weight: 700;
             }
-            main { max-width: 760px; margin: 28px auto; padding: 0 16px 36px; }
-            .card { padding: 22px; margin-bottom: 18px; }
+            body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+            main { width: 100%; padding: 10px; }
+            .card { padding: 14px; overflow-wrap: anywhere; }
             h1, h2 { margin: 0 0 8px; }
             h1 { font-size: 1.35rem; }
             h2 { font-size: 1.1rem; }
             p { margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
-            .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+            .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
             .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-            .wide { grid-column: 1 / -1; }
             label { font-size: .85rem; font-weight: 650; }
             label.required::after { content: " *"; }
-            input, select, textarea { width: 100%; font-size: 1rem; }
+            input, select, textarea { width: 100%; font-size: 1rem; scroll-margin-block: 12px; }
+            input:not([readonly]), select, button { min-height: 44px; }
             textarea { min-height: 112px; resize: vertical; }
             button {
                 border: 0; border-radius: 7px; padding: 11px 16px;
                 background: var(--primary); color: white; font: inherit;
-                font-weight: 650; cursor: pointer;
+                font-weight: 650; cursor: pointer; touch-action: manipulation;
             }
             button:disabled { opacity: .6; cursor: wait; }
             .hint { margin: 0; font-size: .8rem; color: var(--muted); }
@@ -45,41 +46,29 @@
             .history-item { padding: 14px 0; border-top: 1px solid var(--border); }
             .history-item:first-child { border-top: 0; }
             .inline-button { margin-top: 8px; color: var(--primary); background: var(--panel); border: 1px solid var(--primary); }
-            @media (max-width: 560px) {
-                main { margin-top: 16px; }
-                .card { padding: 17px; }
-                .grid { grid-template-columns: 1fr; }
-                .wide { grid-column: auto; }
-            }
-            body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-            main { width: 100%; }
             .logged-out main { max-width: 460px; margin: auto; padding: 20px 16px; }
-            #loginCard { margin: 0; }
-            #accountForm .grid { grid-template-columns: minmax(0, 1fr); }
-            #complaintCard { padding: clamp(12px, 3vw, 18px); }
             #complaintCard h1 { font-size: 1.15rem; margin-bottom: 12px; }
             #complaintForm .grid { gap: 10px; }
             #complaintForm #gramaphone-photo-box { grid-column: 1 / -1; min-width: 0; }
             #complaintForm .field { gap: 3px; }
             #complaintForm input, #complaintForm select, #complaintForm textarea { padding: 8px 10px; }
-            #complaintForm select { min-height: 44px; }
             #complaintForm textarea { min-height: 5.5rem; }
             #complaintForm .hint { line-height: 1.35; }
             #complaintForm input[readonly] {
                 padding: 2px 0; border: 0; border-radius: 0; color: var(--primary); font-weight: 600;
             }
-            @media (min-width: 360px) and (max-width: 560px) {
+            @media (min-width: 360px) {
                 #complaintForm .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
                 #complaintForm .field:not(.account-field) { grid-column: 1 / -1; }
             }
-            .counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 18px; }
-            .counts div { padding: 12px 4px; overflow-wrap: anywhere; text-align: center; }
+            .counts { display: grid; gap: 6px; margin-bottom: 14px; font-size: .9rem; }
+            .counts div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; }
             :root { --menu-space: calc(7rem + env(safe-area-inset-bottom, 0px)); }
             html { scroll-padding-bottom: var(--menu-space); }
             body:not(.logged-out) main { padding-bottom: var(--menu-space); }
             #menu {
                 position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
-                max-width: 760px; margin: auto; background: var(--primary);
+                background: var(--primary);
                 display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
                 padding-bottom: env(safe-area-inset-bottom, 0px);
                 border-radius: 18px 18px 0 0; box-shadow: 0 -3px 18px #43144714;
@@ -87,7 +76,7 @@
             #menu button {
                 display: flex; flex-direction: column; align-items: center; gap: 5px;
                 padding: 12px 2px 10px; background: transparent; color: var(--background);
-                font-size: .8125rem; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere;
+                font-size: .75rem; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere;
             }
             #menu svg {
                 width: 24px; height: 24px; fill: none; stroke: currentColor;
@@ -104,14 +93,15 @@
             .counts div { background: var(--primary-soft); border-radius: 8px; color: var(--primary); }
             .counts div:nth-child(2) { background: var(--success-soft); color: var(--success); }
             .counts div:nth-child(3) { background: var(--gold-soft); color: var(--pending); }
+            .counts div:nth-child(4) { background: var(--danger-soft); color: var(--danger); }
             .counts strong { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
             .ticket { display: block; width: 100%; margin-top: 8px; text-align: left; }
-            .card { overflow-wrap: anywhere; }
-            @media (max-width: 480px) {
-                #menu button { font-size: .75rem; }
-                .counts { font-size: .85rem; }
-                .counts { grid-template-columns: 1fr; }
-                .counts div { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; }
+            #ticketDetail button, #logoutButton { width: 100%; }
+            #ticketDetail .hint { margin: 8px 0; }
+            #ticketDetail .history-item > div { padding-block: 3px; }
+            #gramaphone-voice-box, #gram-voice-preview, #gram-voice-preview audio { min-width: 0; max-width: 100%; }
+            @media (max-height: 460px) {
+                body:has(#description:focus) #menu { display: none !important; }
             }
         </style>
     </head>
@@ -165,6 +155,7 @@
                     <div><span data-i18n="Total complaints">Total complaints</span><strong id="total"></strong></div>
                     <div><span data-i18n="Resolved complaints">Resolved complaints</span><strong id="resolved"></strong></div>
                     <div><span data-i18n="Pending complaints">Pending complaints</span><strong id="pending"></strong></div>
+                    <div><span data-i18n="Not Applicable">Not Applicable</span><strong id="notApplicable"></strong></div>
                 </div>
                 <div id="profileNotice" class="notice" role="status"></div>
                 <button id="logoutButton" type="button" data-i18n="Logout">Logout</button>
@@ -229,12 +220,14 @@
                 var attachmentCompression = Promise.resolve();
                 var statusLabels = {
                     PDO_ASSIGN_PENDING: t("Received — awaiting PDO assignment"),
-                    PDO_ACCEPTANCE_PENDING: t("Assigned — awaiting PDO acceptance"),
-                    PDO_RESOLUTION_PENDING: t("Assigned to PDO — work in progress"),
+                    PDO_ACCEPTANCE_PENDING: t("Received"),
+                    PDO_RESOLUTION_PENDING: t("Accepted"),
+                    PDO_IN_PROCESS: t("In Process"),
+                    NOT_APPLICABLE: t("Not Applicable"),
                     NODAL_OFFICER_VERIFICATION_PENDING: t("Work submitted — awaiting verification"),
                     EO_REVIEW_PENDING: t("Under Executive Officer review"),
                     PDO_REWORK_PENDING: t("Rework in progress"),
-                    CLOSED_BY_PDO: t("Closed by PDO"),
+                    CLOSED_BY_PDO: t("Resolved"),
                     CEO_REVIEW_PENDING: t("Under CEO review"),
                     CEO_ACTION_TAKEN: t("Closed by CEO"),
                     APPROVED_AND_CLOSED: t("Approved and closed")
@@ -269,15 +262,6 @@
                     }
                     if (officer && item.pdo_current_status === "EO_REVIEW_PENDING") {
                         return t("Under AEE review");
-                    }
-                    if (officer && item.pdo_current_status === "PDO_ACCEPTANCE_PENDING") {
-                        return t("Assigned — awaiting " + officer + " acceptance");
-                    }
-                    if (officer && item.pdo_current_status === "PDO_RESOLUTION_PENDING") {
-                        return t("Assigned to " + officer + " — work in progress");
-                    }
-                    if (officer && item.pdo_current_status === "CLOSED_BY_PDO") {
-                        return t("Closed by " + officer);
                     }
                     if (item.pdo_current_status === "PDO_REWORK_PENDING") {
                         return t(item.pdo_complaint_status === "Rejected by EO"
@@ -355,6 +339,7 @@
                         $("#total").text(response.counts.total);
                         $("#resolved").text(response.counts.resolved);
                         $("#pending").text(response.counts.pending);
+                        $("#notApplicable").text(response.counts.notApplicable);
                         if (!response.result.length) {
                             $("#historyList").text(t("You have not submitted any complaints yet."));
                             return;
@@ -372,14 +357,10 @@
                     });
                 }
 
-                // Keep the citizen-facing order and wording stable while
-                // submitting the legacy values expected by the database.
+                // Display and submit the database names in the existing order.
                 var categoryOrder = [
-                    {value: "Rural Drinking Water", label: "Rural Drinking Water"},
-                    {value: "VB GRAM G", label: "V-B Gram (NAREGA)"},
-                    {value: "E - Swattu", label: "E - Swattu"},
-                    {value: "Rural Sanitation", label: "Rural Sanitation"},
-                    {value: "Other Complaints", label: "Others"}
+                    "Rural Drinking Water", "V-B Gram (NAREGA)", "E - Swattu",
+                    "Rural Sanitation", "Other Complaints"
                 ];
 
                 function showTicket(item, $ticket) {
@@ -390,20 +371,17 @@
                         $("#historyList").show();
                         $ticket.trigger("focus");
                     });
-                    var category = categoryOrder.find(function (option) {
-                        return option.value.toLowerCase() === String(item.issue_category || "").trim().toLowerCase();
-                    });
                     var $item = $("<div class='history-item'></div>");
                     $item.append($("<strong></strong>").text(t("Ticket ") + item.pdo_ticket_id));
                     $item.append($("<div></div>").text(t("Status: ") + complaintStatus(item)));
-                    $item.append($("<div></div>").text(t("Category: ") + t(category ? category.label : item.issue_category || "")));
+                    $item.append($("<div></div>").text(t("Category: ") + t(String(item.issue_category || "").trim())));
                     $item.append($("<div></div>").text(t("Location: ") + citizenOptionLabel(item.pdo_taluka) + " / " + citizenOptionLabel(item.pdo_gram_panchayat)));
                     $item.append($("<div></div>").text(t("Submitted: ") + (item.pdo_creation_date || "")));
                     if (item.pdo_complaint_remarks) {
                         $item.append($("<p></p>").text(item.pdo_complaint_remarks));
                     }
                     if (item.pdo_pdo_remark) {
-                        $item.append($("<p></p>").text(t("Officer remarks: ") + item.pdo_pdo_remark));
+                        $item.append($("<p></p>").text(t(item.pdo_current_status === "NOT_APPLICABLE" ? "Rejection reason: " : "Officer remarks: ") + item.pdo_pdo_remark));
                     }
                     if (item.pdo_current_status === "PDO_REWORK_PENDING"
                             && String(item.pdo_complaint_status || "").indexOf("Rejected by") === 0
@@ -458,11 +436,9 @@
                                 available[key] = value;
                             });
                             categoryOrder.forEach(function (category) {
-                                var key = category.value.trim().toLowerCase();
+                                var key = category.toLowerCase();
                                 if (available[key]) {
-                                    // Submit the exact database value, but keep the
-                                    // citizen-facing wording and order consistent.
-                                    $select.append($("<option></option>").val(available[key]).text(t(category.label)));
+                                    $select.append($("<option></option>").val(available[key]).text(t(available[key].trim())));
                                 }
                             });
                         } else {

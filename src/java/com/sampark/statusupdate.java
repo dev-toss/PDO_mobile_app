@@ -74,6 +74,10 @@ public class statusupdate extends HttpServlet {
         if (part.getSize() > MAX_PHOTO_BYTES) {
             throw new IllegalArgumentException("Each photo must be 200 KB or smaller");
         }
+        String type = CitizenComplaintServlet.detectMediaType(part);
+        if (type == null || !type.startsWith("image/")) {
+            throw new IllegalArgumentException("Select a JPEG, PNG or WebP photo.");
+        }
 
         String submittedName = extractFileName(part);
         if (submittedName == null || submittedName.isEmpty()) {
@@ -118,6 +122,20 @@ public class statusupdate extends HttpServlet {
                 throw new IllegalStateException("Sign in as the officer assigned to this ticket.");
             }
             conn.setAutoCommit(false);
+            // The compatibility procedure checks the acceptance date only. Serialize
+            // manual acceptance so a retry cannot record a second acceptance.
+            try (PreparedStatement lock = conn.prepareStatement(
+                    "SELECT pdo_current_status FROM pdo_crm_data WHERE pdo_ticket_id=? "
+                    + "AND pdo_pdo_mobile_number=? AND pdo_accepted_date IS NULL FOR UPDATE")) {
+                lock.setString(1, ticketId);
+                lock.setString(2, username);
+                try (ResultSet rows = lock.executeQuery()) {
+                    if (!rows.next() || (isCitizenTicket(conn, ticketId)
+                            && !MobileComplaintWorkflow.RECEIVED.equals(rows.getString(1)))) {
+                        throw new IllegalStateException("Ticket is not awaiting acceptance.");
+                    }
+                }
+            }
             CallableStatement stmt = conn.prepareCall("call sp_pdo_accept_ticket(?,?)");
             stmt.setString(1, ticketId);
             stmt.setString(2, username.isEmpty() ? "test" : username);
@@ -181,33 +199,31 @@ public class statusupdate extends HttpServlet {
             boolean mobile = isCitizenTicket(conn, ticketId);
             String priorStatus = currentStatus(conn, ticketId);
             if (mobile) {
-                boolean rework = "Resolved_Reworked".equals(status);
                 if (!MobileComplaintWorkflow.canWorkTicket(conn, ticketId,
                         OfficerAuthServlet.sessionRole(req), username)) {
                     throw new IllegalStateException("Sign in as the officer assigned to this ticket.");
                 }
-                String expectedStatus = rework ? MobileComplaintWorkflow.REWORK : "PDO_RESOLUTION_PENDING";
-                if (!expectedStatus.equals(priorStatus) || (!rework && !"Resolved".equals(status))) {
-                    throw new IllegalStateException("This ticket is not awaiting that update.");
-                }
-                if (remarks.isEmpty()) throw new IllegalArgumentException("Enter remarks before submitting the update.");
+                MobileComplaintWorkflow.nextStatus(priorStatus, status);
+                beforeImagePath = saveNamedImage(req, ticketId, "beforeImage", "before");
                 afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
                 conn.setAutoCommit(false);
-                String next = MobileComplaintWorkflow.complete(conn, ticketId, username, remarks, afterImagePath, rework);
-                if (!afterImagePath.isEmpty()) {
-                    TicketAudit.record(conn, ticketId, "AFTER_PHOTO_UPLOADED", username,
-                            priorStatus, priorStatus, "AFTER", afterImagePath);
+                if (!"In Process".equals(status)) {
+                    requirePhotos(conn, ticketId, priorStatus, beforeImagePath, afterImagePath);
                 }
-                TicketAudit.record(conn, ticketId, rework ? "PDO_REWORK_SUBMITTED" : "PDO_CLOSED",
-                        username, priorStatus, next, null, null);
+                MobileComplaintWorkflow.update(conn, ticketId, username, priorStatus, status,
+                        remarks, beforeImagePath, afterImagePath);
                 conn.commit();
                 return new JSONObject().put("success", true).put("result", ticketId);
             }
 
+            if (!"Resolved".equals(status) && !"Resolved_Reworked".equals(status)) {
+                throw new IllegalArgumentException("Unsupported legacy ticket update.");
+            }
             beforeImagePath = saveNamedImage(req, ticketId, "beforeImage", "before");
             afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
 
             conn.setAutoCommit(false);
+            requirePhotos(conn, ticketId, priorStatus, beforeImagePath, afterImagePath);
             CallableStatement stmt = conn.prepareCall(
                     "call sp_pdo_data_update(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 
@@ -278,17 +294,32 @@ public class statusupdate extends HttpServlet {
         }
     }
 
-    private String savedBeforePath(Connection conn, String ticketId, String status)
+    private JSONObject evidenceState(Connection conn, String ticketId, String status, boolean lock)
             throws Exception {
         String column = "PDO_REWORK_PENDING".equals(status)
                 ? "pdo_before_image_path_2" : "pdo_before_image_path";
         try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT " + column + " FROM pdo_crm_data WHERE pdo_ticket_id = ?")) {
+                "SELECT " + column + ", pdo_submission_source, pdo_file_paths "
+                + "FROM pdo_crm_data WHERE pdo_ticket_id = ?" + (lock ? " FOR UPDATE" : ""))) {
             stmt.setString(1, ticketId);
             try (ResultSet rows = stmt.executeQuery()) {
-                String value = rows.next() ? rows.getString(1) : null;
-                return value == null ? "" : value;
+                if (!rows.next()) throw new IllegalArgumentException("Ticket not found.");
+                String before = rows.getString(1);
+                String paths = rows.getString(3);
+                boolean required = "CITIZEN".equalsIgnoreCase(rows.getString(2)) && paths != null
+                        && paths.matches("(?is).*\\.(?:jpe?g|png|webp)\\s*(?:,.*)?");
+                return new JSONObject().put("beforePath", before == null ? "" : before.trim())
+                        .put("photosRequired", required);
             }
+        }
+    }
+
+    private void requirePhotos(Connection conn, String ticketId, String status,
+            String before, String after) throws Exception {
+        JSONObject evidence = evidenceState(conn, ticketId, status, true);
+        if (evidence.getBoolean("photosRequired") && (after.isEmpty()
+                || (before.isEmpty() && evidence.getString("beforePath").isEmpty()))) {
+            throw new IllegalArgumentException("The citizen attached a photo. Both before and after photos are required.");
         }
     }
 
@@ -296,10 +327,9 @@ public class statusupdate extends HttpServlet {
         try (Connection conn = Config.getConnection()) {
             String ticketId = param(req, "ticketId");
             String status = currentStatus(conn, ticketId);
-            return new JSONObject().put("success", true)
+            return evidenceState(conn, ticketId, status, false).put("success", true)
                     .put("mobile", isCitizenTicket(conn, ticketId))
-                    .put("status", status)
-                    .put("beforePath", savedBeforePath(conn, ticketId, status));
+                    .put("status", status);
         } catch (Exception error) {
             return new JSONObject().put("success", false).put("result", "Could not load evidence state");
         }
@@ -315,8 +345,11 @@ public class statusupdate extends HttpServlet {
             conn = Config.getConnection();
             conn.setAutoCommit(false);
             String status = currentStatus(conn, ticketId);
-            if (!isCitizenTicket(conn, ticketId)
-                    || !("PDO_RESOLUTION_PENDING".equals(status)
+            if (!MobileComplaintWorkflow.canWorkTicket(conn, ticketId,
+                    OfficerAuthServlet.sessionRole(req), username)
+                    || !isCitizenTicket(conn, ticketId)
+                    || !(MobileComplaintWorkflow.ACCEPTED.equals(status)
+                    || MobileComplaintWorkflow.IN_PROCESS.equals(status)
                     || "PDO_REWORK_PENDING".equals(status))) {
                 throw new IllegalArgumentException("This mobile ticket must be accepted before saving evidence");
             }
@@ -331,10 +364,11 @@ public class statusupdate extends HttpServlet {
             try (PreparedStatement stmt = conn.prepareStatement(
                     "UPDATE pdo_crm_data SET " + column + " = ?, " + dateColumn
                     + " = NOW(), pdo_last_modified_at = NOW() WHERE pdo_ticket_id = ?"
-                    + " AND pdo_current_status = ?")) {
+                    + " AND pdo_current_status = ? AND pdo_pdo_mobile_number = ?")) {
                 stmt.setString(1, path);
                 stmt.setString(2, ticketId);
                 stmt.setString(3, status);
+                stmt.setString(4, username);
                 if (stmt.executeUpdate() != 1) throw new IllegalStateException("Ticket changed while saving photo");
             }
             TicketAudit.record(conn, ticketId, "BEFORE_PHOTO_UPLOADED", username,

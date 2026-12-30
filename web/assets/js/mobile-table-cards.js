@@ -1,96 +1,142 @@
-document.addEventListener('DOMContentLoaded', () => {
-  const table = document.getElementById('dataTable');
-  const body = document.getElementById('tableBody');
-  if (!table || !body) return;
+// Render each page directly from the dashboard's filtered rows. No hidden table.
+function createComplaintList({stageBadge, isOverdue, openTicketMenu, closeTicketMenu, hideColumn}) {
+    const list = document.getElementById("mobileComplaintList");
+    const menu = document.getElementById("ticketMenu");
+    const order = document.getElementById("sortField");
+    const direction = document.getElementById("sortDirection");
+    const size = document.getElementById("rowsPerPage");
+    const filters = document.getElementById("extraFilters");
+    const toggle = document.getElementById("filterToggle");
+    let records = [], fields = [], page = 1, activeButton = null;
+    let idKey, nameKey, dateKey;
+    const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
 
-  const cards = document.createElement('div');
-  cards.id = 'mobileComplaintCards';
-  table.insertAdjacentElement('afterend', cards);
-  let activeMobileMenu = null;
-
-  function renderCards() {
-    cards.replaceChildren();
-    const headers = Array.from(table.querySelectorAll('thead th')).map((header) => header.textContent.trim());
-    body.querySelectorAll(':scope > tr').forEach((row) => {
-      const cells = Array.from(row.children);
-      const ticketIndex = Math.max(0, headers.findIndex((header) => /ticket id/i.test(header)));
-      const nameIndex = headers.findIndex((header) => /caller name|citizen name|complainant|^name$/i.test(header));
-      const dateIndex = headers.findIndex((header) => /date|created/i.test(header));
-      const details = document.createElement('details');
-      details.className = 'mobile-complaint-card';
-      details.classList.toggle('row-breach', row.classList.contains('row-breach'));
-      const summary = document.createElement('summary');
-      const heading = document.createElement('span');
-      heading.className = 'mobile-card-heading';
-      const ticket = document.createElement('span');
-      ticket.className = 'mobile-card-ticket';
-      const ticketNode = cells[ticketIndex]?.querySelector('.ticket-id-text');
-      const ticketValue = (ticketNode?.textContent || cells[ticketIndex]?.textContent || '')
-        .replace(/[⋮…]/g, '').trim();
-      ticket.textContent = ticketValue ? `#${ticketValue}` : '#Complaint';
-      heading.appendChild(ticket);
-      if (dateIndex >= 0 && cells[dateIndex]?.textContent.trim()) {
-        const date = document.createElement('span');
-        date.className = 'mobile-card-date';
-        date.textContent = cells[dateIndex].textContent.trim();
-        heading.appendChild(date);
-      }
-      if (nameIndex >= 0 && cells[nameIndex]?.textContent.trim()) {
-        const name = document.createElement('span');
-        name.className = 'mobile-card-date';
-        name.textContent = cells[nameIndex].textContent.trim();
-        heading.appendChild(name);
-      }
-      const originalMenu = row.querySelector('.dots-btn');
-      if (originalMenu) {
-        const menu = originalMenu.cloneNode(true);
-        menu.className += ' mobile-card-menu';
-        menu.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          const ticketMenu = document.getElementById('ticketMenu');
-          if (activeMobileMenu === menu && ticketMenu?.classList.contains('open')) {
-            ticketMenu.classList.remove('open');
-            activeMobileMenu = null;
-            return;
-          }
-          // Keep the row's existing action handler, anchored to the visible card.
-          $(originalMenu).trigger('click', [menu]);
-          activeMobileMenu = menu;
+    function renderCard(row) {
+        const card = document.createElement("details");
+        card.className = "mobile-complaint-card";
+        card.classList.toggle("row-breach", isOverdue(row));
+        const id = row[idKey];
+        const name = row[nameKey];
+        const date = row[dateKey];
+        const summary = $("<summary>");
+        const heading = $("<span class='mobile-card-heading'>").appendTo(summary);
+        const title = $("<span class='mobile-card-title'>").appendTo(heading);
+        $("<strong class='mobile-card-ticket'>").text(id ? "#" + id : "Complaint").appendTo(title);
+        if (row["Ticket Stage"]) title.append(stageBadge(row["Ticket Stage"], row));
+        if (name) $("<span class='mobile-card-name'>").text(name).appendTo(heading);
+        if (date) $("<span class='mobile-card-date'>").text(date).appendTo(heading);
+        const actions = $("<button type='button' class='dots-btn'>⋮</button>")
+            .attr("aria-label", "Ticket actions " + (id || ""))
+            .attr("aria-controls", "ticketMenu")
+            .on("click", function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (activeButton === this && menu.classList.contains("open")) {
+                    closeTicketMenu();
+                    return;
+                }
+                activeButton = this;
+                openTicketMenu(this, row);
+            });
+        summary.append(actions);
+        const details = $("<div class='mobile-card-details'>");
+        for (const {key, label} of fields) {
+            const value = key.trim() === "Current Status" ? PdoDashboardLabels.stage(row, row[key]) : row[key];
+            if (value == null || !String(value).trim()) continue;
+            if (key === idKey || key === dateKey || key === nameKey || key === "Ticket Stage") continue;
+            const field = $("<div class='mobile-card-field'>").appendTo(details);
+            $("<span class='mobile-card-label'>").text(label).appendTo(field);
+            $("<span class='mobile-card-value'>").text(value).appendTo(field);
+        }
+        card.append(summary[0], details[0]);
+        card.addEventListener("toggle", () => {
+            if (!card.open) return;
+            list.querySelectorAll("details[open]").forEach(other => {
+                if (other !== card) other.open = false;
+            });
         });
-        summary.appendChild(menu);
-      }
-      summary.insertBefore(heading, summary.firstChild);
-      details.appendChild(summary);
+        return card;
+    }
 
-      const content = document.createElement('div');
-      content.className = 'mobile-card-details';
-      cells.forEach((cell, index) => {
-        if (/caller number|citizen number|mobile number/i.test(headers[index] || '')) return;
-        const field = document.createElement('div');
-        field.className = 'mobile-card-field';
-        const label = document.createElement('span');
-        label.className = 'mobile-card-label';
-        label.textContent = /caller name|complainant|^name$/i.test(headers[index] || '')
-          ? 'Citizen Name'
-          : (headers[index] || `Field ${index + 1}`);
-        const value = cell.cloneNode(true);
-        value.querySelectorAll('.dots-btn').forEach((button) => button.remove());
-        value.className = 'mobile-card-value';
-        if (index === ticketIndex) value.textContent = ticket.textContent;
-        field.append(label, value);
-        content.appendChild(field);
-      });
-      details.appendChild(content);
-      details.addEventListener('toggle', () => {
-        if (details.open) cards.querySelectorAll('details').forEach((item) => {
-          if (item !== details) item.removeAttribute('open');
-        });
-      });
-      cards.appendChild(details);
+    function renderPage(number, scroll = false) {
+        closeTicketMenu();
+        activeButton = null;
+        const limit = Number(size.value);
+        page = Math.max(1, Math.min(number, Math.ceil(records.length / limit)));
+        const start = (page - 1) * limit;
+        const end = Math.min(start + limit, records.length);
+        list.replaceChildren(...records.slice(start, end).map(renderCard));
+        $("#emptyState").toggle(!records.length);
+        $("#pageInfo").text((records.length ? start + 1 : 0) + "–" + end + " of " + records.length);
+        $("#prevPage").prop("disabled", page === 1);
+        $("#nextPage").prop("disabled", end >= records.length);
+        if (scroll) list.scrollIntoView({block: "start"});
+    }
+
+    function sortCards() {
+        direction.disabled = !order.value;
+        const descending = direction.textContent === "↓";
+        direction.setAttribute("aria-label", descending ? "Sort ascending" : "Sort descending");
+        if (order.value) {
+            const sign = descending ? -1 : 1;
+            records.sort((a, b) => sign * collator.compare(a[order.value] ?? "", b[order.value] ?? ""));
+        } else {
+            records.sort((a, b) => a._rowId - b._rowId);
+        }
+        renderPage(1);
+    }
+
+    order.onchange = () => {
+        direction.textContent = "↑";
+        sortCards();
+    };
+    direction.onclick = () => {
+        direction.textContent = direction.textContent === "↑" ? "↓" : "↑";
+        sortCards();
+    };
+    size.onchange = () => renderPage(1, true);
+    document.getElementById("prevPage").onclick = () => renderPage(page - 1, true);
+    document.getElementById("nextPage").onclick = () => renderPage(page + 1, true);
+    $("#fSearch").on("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing) $("#btnApply").trigger("click");
     });
-  }
+    function showFilters(show) {
+        filters.hidden = !show;
+        toggle.setAttribute("aria-expanded", String(show));
+        $(".multiselect-panel.open").removeClass("open");
+    }
+    toggle.onclick = () => showFilters(filters.hidden);
+    $("#btnApply, #btnClear").on("click", () => {
+        showFilters(false);
+        document.activeElement.blur();
+    });
+    function dismissMenu() {
+        if (menu.classList.contains("open")) closeTicketMenu();
+    }
+    window.addEventListener("scroll", dismissMenu, {passive: true});
+    window.addEventListener("resize", dismissMenu);
 
-  new MutationObserver(renderCards).observe(body, {childList: true, subtree: true});
-  renderCards();
-});
+    return function updateCards(rows, columns, allRows) {
+        records = rows;
+        idKey = columns.find(key => /^(ticket id|pdo_ticket_id)$/i.test(key.trim())) || columns[1];
+        nameKey = columns.find(key => /^(caller name|citizen name|complainant|name)$/i.test(key.trim()));
+        dateKey = columns.find(key => /^(date|creation date|created date|pdo_creation_date)$/i.test(key.trim()));
+        fields = columns.filter(key => !/caller number|citizen number|mobile number/i.test(key)
+                && !hideColumn?.(key))
+            .map(key => ({
+                key,
+                label: /^(caller name|complainant|name)$/i.test(key.trim())
+                    ? "Citizen Name" : PdoDashboardLabels.columnLabel(key, allRows)
+            }));
+        order.replaceChildren(new Option("Sort by", ""));
+        for (const field of fields) order.add(new Option(field.label, field.key));
+        order.disabled = records.length < 2;
+        direction.textContent = "↑";
+        direction.setAttribute("aria-label", "Sort descending");
+        direction.disabled = true;
+        const count = [...filters.querySelectorAll("input, select")].filter(input =>
+            input.type === "checkbox" ? input.checked : input.value).length;
+        $("#filterCount").text(count ? " (" + count + ")" : "");
+        renderPage(1);
+    };
+}

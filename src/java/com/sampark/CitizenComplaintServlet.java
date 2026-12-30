@@ -287,7 +287,10 @@ public class CitizenComplaintServlet extends HttpServlet {
         if (ALLOWED_MEDIA_TYPES.containsKey(normalizedType)) {
             return normalizedType;
         }
+        return detectMediaType(part);
+    }
 
+    static String detectMediaType(Part part) throws IOException {
         byte[] header = new byte[16];
         int length;
         try (InputStream input = new BufferedInputStream(part.getInputStream())) {
@@ -465,6 +468,7 @@ public class CitizenComplaintServlet extends HttpServlet {
                 try (ResultSet rs = stmt.executeQuery()) {
                     JSONArray complaints = new JSONArray();
                     int resolved = 0;
+                    int notApplicable = 0;
                     while (rs.next()) {
                         JSONObject complaint = new JSONObject();
                         ResultSetMetaData metadata = rs.getMetaData();
@@ -477,7 +481,10 @@ public class CitizenComplaintServlet extends HttpServlet {
                                 complaint.put(column, value == null ? "" : value);
                             }
                         }
-                        if (isResolved(complaint.optString("pdo_current_status"))) {
+                        String status = complaint.optString("pdo_current_status");
+                        if (MobileComplaintWorkflow.NOT_APPLICABLE.equals(status)) {
+                            notApplicable++;
+                        } else if (isResolved(status)) {
                             resolved++;
                         }
                         complaints.put(complaint);
@@ -485,7 +492,8 @@ public class CitizenComplaintServlet extends HttpServlet {
                     JSONObject counts = new JSONObject();
                     counts.put("total", complaints.length());
                     counts.put("resolved", resolved);
-                    counts.put("pending", complaints.length() - resolved);
+                    counts.put("notApplicable", notApplicable);
+                    counts.put("pending", complaints.length() - resolved - notApplicable);
                     return response(true, complaints).put("counts", counts);
                 }
             }

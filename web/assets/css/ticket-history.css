@@ -1,5 +1,5 @@
 dialog#historyModalOverlay {
-    width: min(560px, 96vw);
+    width: 96vw;
     max-width: 96vw;
     max-height: 92vh;
     max-height: 92dvh;
@@ -24,7 +24,8 @@ dialog#historyModalOverlay[open] { display: flex; flex-direction: column; }
     background: var(--primary);
     color: white;
 }
-#btnCloseHistory {
+#btnCloseHistory, #btnCloseUpdate {
+    min-height: 44px;
     flex: none;
     background: transparent;
     color: var(--gold);

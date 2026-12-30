@@ -30,19 +30,22 @@
 
     function stage(row, value, overrideRole) {
         var current = String(value == null ? "" : value);
+        switch (current) {
+            case "PDO_ACCEPTANCE_PENDING": return "Received";
+            case "PDO_RESOLUTION_PENDING": return "Accepted";
+            case "PDO_IN_PROCESS": return "In Process";
+            case "NOT_APPLICABLE": return "Not Applicable";
+            case "CLOSED_BY_PDO": return "Resolved";
+        }
         if (!isRws(row)) return current;
         var workOfficer = workOfficerLabel(overrideRole);
         var aliases = {
             "Closed by PDO": "Closed by " + workOfficer,
-            "CLOSED_BY_PDO": "Closed by " + workOfficer,
-            "PDO_ACCEPTANCE_PENDING": workOfficer + " acceptance pending",
-            "PDO_RESOLUTION_PENDING": workOfficer + " resolution pending",
             "PDO_REWORK_PENDING": workOfficer + " rework pending",
             "Rejected by EO": "Returned by AEE",
             "Rejected by AEE": "Returned by AEE",
             "Escalated by EO": "Returned by AEE",
             "Reopened by Citizen": "Reopened — " + workOfficer + " rework pending",
-            "Accepted": workOfficer + " resolution pending",
             "Assigned": "Assigned — awaiting " + workOfficer + " acceptance",
             "PDO": workOfficer,
             "EO": "AEE",
@@ -59,11 +62,11 @@
     // Presentation only: filter and route on the original procedure values.
     function stageBadgeClass(value) {
         var text = normalized(value).replace(/_/g, " ");
-        if (/reject|escalat|overdue/.test(text)) return "badge-rejected";
+        if (/not applicable|reject|escalat|overdue/.test(text)) return "badge-rejected";
         if (/review|submitted|resolved reworked/.test(text)) return "badge-review";
         if (/reopen|rework|returned/.test(text)) return "badge-rework";
         if (/closed|approved|resolved/.test(text)) return "badge-resolved";
-        if (/accepted|resolution pending|in progress|^(pdo|ae|je|ae\/je)$/.test(text)) return "badge-progress";
+        if (/accepted|resolution pending|in progress|in process|^(pdo|ae|je|ae\/je)$/.test(text)) return "badge-progress";
         if (/pending|received|assigned|awaiting/.test(text)) return "badge-pending";
         return "badge-review";
     }
@@ -117,7 +120,7 @@
         if (current === "AE" || current === "JE") {
             var title = document.querySelector(".page-title");
             if (title) title.textContent = current + " Dashboard";
-            setLabel(".stat-card.total .stat-label", "Total Assigned");
+            setLabel(".stat-card.total .stat-label", "Received");
             setLabel(".stat-card.rejected .stat-label", "Rework");
             var rejected = document.querySelector("#rejectedBadge");
             if (rejected) rejected.textContent = "Returned by AEE — resubmit";

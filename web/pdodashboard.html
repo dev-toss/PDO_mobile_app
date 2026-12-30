@@ -2,15 +2,16 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
         <title>KARNATAKA PDO CRM</title>
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="assets/js/photo-compression.js"></script>
-        <script src="assets/js/officer-dashboard-labels.js?v=2"></script>
+        <script src="assets/js/mobile-table-cards.js?v=4"></script>
+        <script src="assets/js/officer-dashboard-labels.js?v=4"></script>
         <link rel="stylesheet" href="assets/css/gramaphone-theme.css">
-        <link rel="stylesheet" href="assets/css/officer-dashboard.css">
-        <link rel="stylesheet" href="assets/css/ticket-history.css">
+        <link rel="stylesheet" href="assets/css/officer-dashboard.css?v=4">
+        <link rel="stylesheet" href="assets/css/ticket-history.css?v=4">
         <script src="assets/js/ticket-history.js"></script>
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada&display=swap" rel="stylesheet">
 
@@ -23,12 +24,24 @@
 
             <div class="stats-row">
                 <button type="button" aria-pressed="false" class="stat-card total" data-stage="Received">
-                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#list"/></svg></span>Total Received</span>
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#list"/></svg></span>Received</span>
                     <span class="stat-value" id="statTotal">0</span>
                 </button>
                 <button type="button" aria-pressed="false" class="stat-card accepted" data-stage="Accepted">
                     <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#check"/></svg></span>Accepted</span>
                     <span class="stat-value" id="statAccepted">0</span>
+                </button>
+                <button type="button" aria-pressed="false" class="stat-card in-process" data-stage="In Process">
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#clock"/></svg></span>In Process</span>
+                    <span class="stat-value" id="statInProcess">0</span>
+                </button>
+                <button type="button" aria-pressed="false" class="stat-card resolved" data-stage="Resolved">
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#check"/></svg></span>Resolved</span>
+                    <span class="stat-value" id="statResolved">0</span>
+                </button>
+                <button type="button" aria-pressed="false" class="stat-card not-applicable" data-stage="Not Applicable">
+                    <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#clear"/></svg></span>Not Applicable</span>
+                    <span class="stat-value" id="statNotApplicable">0</span>
                 </button>
                 <button type="button" aria-pressed="false" class="stat-card rejected" data-stage="Rejected by EO">
                     <span class="stat-label"><span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#return"/></svg></span>Rework</span>
@@ -43,26 +56,29 @@
             <div class="panel">
 
                 <div class="filters">
-                    <div class="date-range-fields">
-                        <div class="field">
-                            <label for="fStartDate">Start Date</label>
-                            <input type="date" id="fStartDate" />
+                    <div class="search-row">
+                        <input type="search" id="fSearch" aria-label="Search by mobile number or ticket ID"
+                               placeholder="Mobile or ticket ID" enterkeyhint="search" />
+                        <button type="button" id="filterToggle" class="btn btn-outline"
+                                aria-controls="extraFilters" aria-expanded="false">Filters<span id="filterCount"></span></button>
+                    </div>
+                    <div id="extraFilters" hidden>
+                        <div class="date-range-fields">
+                            <div class="field">
+                                <label for="fStartDate">Start Date</label>
+                                <input type="date" id="fStartDate" />
+                            </div>
+                            <div class="field">
+                                <label for="fEndDate">End Date</label>
+                                <input type="date" id="fEndDate" />
+                            </div>
                         </div>
-                        <div class="field">
-                            <label for="fEndDate">End Date</label>
-                            <input type="date" id="fEndDate" />
-                        </div>
-                    </div>
-                    <div class="field search-field">
-                        <label for="fSearch">Search</label>
-                        <input type="text" id="fSearch" placeholder="Mobile number or Ticket ID" />
-                    </div>
-                    
-                    <div class="field">
-                        <label for="fCategory">Category</label>
-                        <select id="fCategory"><option value="">Select</option></select>
-                    </div>
 
+                        <div class="field">
+                            <label for="fCategory">Category</label>
+                            <select id="fCategory"><option value="">Select</option></select>
+                        </div>
+                    </div>
                     <div class="filters-actions">
                         <button class="btn btn-primary" id="btnApply"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#search"/></svg> Apply</button>
                         <button class="btn btn-outline" id="btnClear"><svg class="icon" aria-hidden="true"><use href="assets/images/dashboard-icons.svg#clear"/></svg> Clear</button>
@@ -72,26 +88,26 @@
 
                 <div class="loading-bar" id="loadingBar"><span></span></div>
 
-                <div class="table-scroll">
-                    <table class="data-table" id="dataTable">
-                        <thead><tr id="tableHeadRow"></tr></thead>
-                        <tbody id="tableBody"></tbody>
-                    </table>
-                    <div class="mobile-complaint-list" id="mobileComplaintList"></div>
+                <div class="results">
+                    <div class="result-tools">
+                        <span id="pageInfo" aria-live="polite">0–0 of 0</span>
+                        <select id="sortField" aria-label="Sort complaints by"><option value="">Sort by</option></select>
+                        <button type="button" class="btn-icon" id="sortDirection" aria-label="Sort descending" disabled>↑</button>
+                    </div>
+                    <div id="mobileComplaintList"></div>
                     <div class="empty-state" id="emptyState" style="display:none;">No data to display</div>
                 </div>
 
                 <div class="pagination">
-                    <span>Rows per page:</span>
+                    <label for="rowsPerPage">Per page</label>
                     <select id="rowsPerPage">
                         <option value="5">5</option>
                         <option value="10">10</option>
                         <option value="25">25</option>
                         <option value="50">50</option>
                     </select>
-                    <span id="pageInfo">0–0 of 0</span>
-                    <button id="prevPage">&#8592;</button>
-                    <button id="nextPage">&#8594;</button>
+                    <button id="prevPage" aria-label="Previous page">&#8592;</button>
+                    <button id="nextPage" aria-label="Next page">&#8594;</button>
                 </div>
 
             </div>
@@ -107,7 +123,8 @@
             <div class="modal-box">
                 <div class="modal-header">
                     <span>Update Complaint</span>
-                    <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <button type="button" id="btnCloseUpdate">Close</button>
+                    <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%;">
                         <span class="rejected-badge" id="rejectedBadge" style="display:none;">Rejected by EO — resubmit</span>
                         <span class="pending-accept-badge" id="pendingAcceptBadge" style="display:none;">Accept ticket to enable update</span>
                         <span class="locked-badge" id="lockedBadge" style="display:none;">Already updated — read only</span>
@@ -124,13 +141,6 @@
 
                     <div class="modal-row">
                         <div class="field">
-                    <label class="required">Status</label>
-                            <select id="mStatus" required>
-                                <option value="">Select</option>
-                                <option value="Resolved" id="mStatusResolvedOpt">Resolved</option>
-                            </select>
-                        </div>
-                        <div class="field">
                             <label id="personNumberLabel" class="required">Caller Number</label>
                             <input type="text" id="mCallerNumber" readonly />
                         </div>
@@ -141,13 +151,13 @@
                     </div>
 
                     <div class="field">
-                        <label class="required">Remarks</label>
-                        <textarea id="mRemarks" placeholder="Enter remarks / progress update"></textarea>
+                        <label class="required" id="remarksLabel" for="mRemarks">Remarks</label>
+                        <textarea id="mRemarks" required maxlength="500" placeholder="Enter officer remarks"></textarea>
                     </div>
 
                     <div class="modal-row">
                         <div class="attach-block" style="flex:1;">
-                            <div class="attach-block-title">BEFORE IMAGE (optional)</div>
+                            <div class="attach-block-title" id="beforeTitle">BEFORE IMAGE</div>
                             <div class="attach-row">
                                 <label class="file-select-btn" for="mBeforeImage">SELECT IMAGE</label>
                                 <input type="file" id="mBeforeImage" class="hidden-file-input" accept="image/*" />
@@ -163,7 +173,7 @@
                             </div>
                         </div>
                         <div class="attach-block" style="flex:1;">
-                            <div class="attach-block-title">AFTER IMAGE (optional)</div>
+                            <div class="attach-block-title" id="afterTitle">AFTER IMAGE</div>
                             <div class="attach-row">
                                 <label class="file-select-btn" for="mAfterImage">SELECT IMAGE</label>
                                 <input type="file" id="mAfterImage" class="hidden-file-input" accept="image/*" />
@@ -172,6 +182,10 @@
                         </div>
                     </div>
 
+                    <div class="field">
+                        <label class="required" for="mStatus">Status</label>
+                        <select id="mStatus" required disabled></select>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-outline" id="btnCancelModal">CANCEL</button>
@@ -193,8 +207,6 @@
 
                 var columns = [];
                 var rows = [];
-                var page = 1;
-                var pageSize = 5;
 
                 var currentTicketId = null;
                 var currentRow = null;
@@ -203,6 +215,7 @@
                 var afterImageFile = null;
                 var mobileEvidence = false;
                 var savedBeforePath = "";
+                var photosRequired = false;
 
                 function showSavedBefore(path) {
                     var $link = $("#savedBeforePreview");
@@ -217,8 +230,6 @@
                     window.open(this.href, "_blank");
                 });
 
-                var sortColumn = null;
-                var sortDirection = "asc";
 
                 var activeStage = "Received";
                 var allRows = [];
@@ -227,7 +238,6 @@
                 // ticket popup menu state
                 var $ticketMenu = $("#ticketMenu");
                 var menuRow = null;
-                var mobileMenuButton = null;
 
                 function callProcedure(procedureName, params) {
                     return $.ajax({
@@ -277,12 +287,10 @@
                                         columns.forEach(function (colName, i) {
                                             obj[colName] = r[i];
                                         });
-                                        if (obj["Current Status "] === "Reopened by Citizen") {
-                                            obj["Ticket Stage"] = "Reopened by Citizen";
-                                        }
-                                        if (obj["Current Status "] === "Closed by PDO") {
-                                            obj["Ticket Stage"] = "Closed by PDO";
-                                        }
+                                        // Older procedure results carry the citizen decision separately.
+                                        var current = obj["Current Status "];
+                                        if (current === "Reopened by Citizen") obj["Ticket Stage"] = current;
+                                        if (current === "Closed by PDO") obj["Ticket Stage"] = "Resolved";
                                         return obj;
                                     });
                                 } else {
@@ -328,10 +336,7 @@
                         }
                         return passStage && passSla && passCategory;
                     });
-                    sortColumn = null;
-                    sortDirection = "asc";
-                    page = 1;
-                    renderTable();
+                    updateCards(rows, columns, allRows);
                     computeStats();
                 }
 
@@ -340,10 +345,13 @@
                 }
 
                 function computeStats() {
-                    var counts = {"Received": 0, "Accepted": 0, "Rejected by EO": 0, "Reopened by Citizen": 0};
+                    var counts = {"Received": 0, "Accepted": 0, "In Process": 0, "Resolved": 0,
+                        "Not Applicable": 0, "Rejected by EO": 0, "Reopened by Citizen": 0};
                     var breach = 0;
 
+                    var category = $("#fCategory").val();
                     allRows.forEach(function (r) {
+                        if (category && String(r["Issue Category"] || "").toLowerCase() !== category.toLowerCase()) return;
                         var stage = r["Ticket Stage"];
                         if (stage && Object.prototype.hasOwnProperty.call(counts, stage)) {
                             counts[stage]++;
@@ -355,47 +363,11 @@
 
                     $("#statTotal").text(counts["Received"]);
                     $("#statAccepted").text(counts["Accepted"]);
+                    $("#statInProcess").text(counts["In Process"]);
+                    $("#statResolved").text(counts.Resolved);
+                    $("#statNotApplicable").text(counts["Not Applicable"]);
                     $("#statRejected").text(counts["Rejected by EO"] + counts["Reopened by Citizen"]);
                     $("#statBreach").text(breach);
-                }
-
-                function compareValues(a, b) {
-                    var va = a == null ? "" : a;
-                    var vb = b == null ? "" : b;
-
-                    var na = parseFloat(va);
-                    var nb = parseFloat(vb);
-                    var bothNumeric = va !== "" && vb !== "" && !isNaN(na) && !isNaN(nb);
-
-                    if (bothNumeric) {
-                        return na - nb;
-                    }
-
-                    var da = Date.parse(va);
-                    var db = Date.parse(vb);
-                    var bothDates = va !== "" && vb !== "" && !isNaN(da) && !isNaN(db) && /\d{4}-\d{2}-\d{2}/.test(String(va));
-                    if (bothDates) {
-                        return da - db;
-                    }
-
-                    return String(va).toLowerCase().localeCompare(String(vb).toLowerCase());
-                }
-
-                function sortByColumn(colName) {
-                    if (sortColumn === colName) {
-                        sortDirection = sortDirection === "asc" ? "desc" : "asc";
-                    } else {
-                        sortColumn = colName;
-                        sortDirection = "asc";
-                    }
-
-                    rows.sort(function (a, b) {
-                        var cmp = compareValues(a[colName], b[colName]);
-                        return sortDirection === "asc" ? cmp : -cmp;
-                    });
-
-                    page = 1;
-                    renderTable();
                 }
 
                 function stageBadge(val, row) {
@@ -405,165 +377,9 @@
                     return $('<span></span>').addClass("badge " + cls).text(v || "-");
                 }
 
-                function renderTable() {
-                    var $headRow = $("#tableHeadRow").empty();
-                    var $body = $("#tableBody").empty();
-                    var $mobileBody = $("#mobileComplaintList").empty();
-
-                    if (!columns.length || !rows.length) {
-                        $("#dataTable").hide();
-                        $("#emptyState").show();
-                        updatePaginationInfo(0, 0, 0);
-                        return;
-                    }
-                    $("#dataTable").show();
-                    $("#emptyState").hide();
-
-                    columns.forEach(function (c) {
-                        var label = PdoDashboardLabels.columnLabel(c, allRows);
-                        if (c === "Caller Number" || c === "Caller Name") {
-                            var citizen = allRows.length > 0 && allRows.every(function (item) {
-                                return String(item["Created By"] || "").toLowerCase() === "citizen";
-                            });
-                            label = citizen
-                                ? c.replace("Caller", "Citizen")
-                                : c;
-                        }
-                        var $th = $("<th></th>").text(label);
-                        if (sortColumn === c) {
-                            $th.append($("<span></span>").addClass("sort-arrow").text(sortDirection === "asc" ? "▲" : "▼"));
-                        }
-                        $th.on("click", function () {
-                            sortByColumn(c);
-                        });
-                        $headRow.append($th);
-                    });
-
-                    var totalRows = rows.length;
-                    var maxPage = Math.max(1, Math.ceil(totalRows / pageSize));
-                    if (page > maxPage)
-                        page = maxPage;
-
-                    var start = (page - 1) * pageSize;
-                    var end = Math.min(start + pageSize, totalRows);
-                    var pageRows = rows.slice(start, end);
-
-                    pageRows.forEach(function (row) {
-                        var $tr = $("<tr></tr>");
-                        if (isOverdue(row))
-                            $tr.addClass("row-breach");
-
-                        columns.forEach(function (colName, colIndex) {
-                            var $td = $("<td></td>");
-                            if (colIndex === 1) {
-                                var $wrap = $("<span></span>").addClass("ticket-cell");
-                                var $dots = $("<button></button>").addClass("dots-btn").attr("aria-label", "Ticket actions").html("&#8942;"); // ⋮
-                                $dots.on("click", (function (r) {
-                                    return function (e) {
-                                        e.stopPropagation();
-                                        openTicketMenu(e.currentTarget, r);
-                                    };
-                                })(row));
-                                var $label = $("<span></span>").addClass("ticket-id-text").text(row[colName]);
-                                $wrap.append($dots).append($label);
-                                $td.append($wrap);
-                            } else if (colName === "Ticket Stage") {
-                                $td.append(stageBadge(row[colName], row));
-                            } else {
-                                $td.text(row[colName] != null ? row[colName] : "");
-                            }
-                            $tr.append($td);
-                        });
-                        $body.append($tr);
-
-                        var ticketId = row["Ticket ID"] || row[columns[1]] || "";
-                        var citizenName = row["Citizen Name"] || row["Caller Name"]
-                            || row["Complainant"] || row["Name"] || "";
-                        var ticketDate = row["Date"] || row["Creation Date"] || row["Created Date"] || "";
-                        var $card = $("<details></details>").addClass("mobile-complaint-card");
-                        $card.toggleClass("row-breach", isOverdue(row));
-                        var $summary = $("<summary></summary>");
-                        var $heading = $("<span></span>").addClass("mobile-card-heading");
-                        $heading.append($("<span></span>").addClass("mobile-card-ticket").text(ticketId ? "#" + ticketId : "#Complaint"));
-                        if (ticketDate) {
-                            $heading.append($("<span></span>").addClass("mobile-card-date").text(ticketDate));
-                        }
-                        if (citizenName) {
-                            $heading.append($("<span></span>").addClass("mobile-card-date").text(citizenName));
-                        }
-                        var $mobileDots = $("<button></button>")
-                            .addClass("dots-btn mobile-card-menu").attr("aria-label", "Ticket actions")
-                            .attr("type", "button")
-                            .html("&#8942;");
-                        $mobileDots.on("click", function (event) {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            if (mobileMenuButton === this && $ticketMenu.hasClass("open")) {
-                                closeTicketMenu();
-                                mobileMenuButton = null;
-                                return;
-                            }
-                            mobileMenuButton = this;
-                            openTicketMenu(event.currentTarget, row);
-                        });
-                        $summary.append($heading).append($mobileDots);
-                        $card.append($summary);
-
-                        var $details = $("<div></div>").addClass("mobile-card-details");
-                        columns.forEach(function (colName) {
-                            if (/caller number|citizen number|mobile number/i.test(colName)) return;
-                            if (/^taluka$|^gram panchayat$|agent number|nodal officer|nodal remarks|nodal officer update date|assigned pdo executive|pdo exec number/i.test(colName)) return;
-                            var value = row[colName] != null ? row[colName] : "";
-                            var $field = $("<div></div>").addClass("mobile-card-field");
-                            var label = /caller name|complainant|^name$/i.test(colName)
-                                ? "Citizen Name" : colName;
-                            label = PdoDashboardLabels.columnLabel(label, allRows);
-                            $field.append($("<span></span>").addClass("mobile-card-label").text(label));
-                            if (colName === "Ticket Stage") {
-                                $field.append(stageBadge(value, row));
-                            } else {
-                                $field.append($("<span></span>").addClass("mobile-card-value").text(value));
-                            }
-                            $details.append($field);
-                        });
-                        $card.append($details);
-                        $card.on("toggle", function () {
-                            if (this.open) {
-                                $("#mobileComplaintList details").not(this).removeAttr("open");
-                            }
-                        });
-                        $mobileBody.append($card);
-                    });
-
-                    updatePaginationInfo(start + 1, end, totalRows);
-                }
-
-                function updatePaginationInfo(from, to, total) {
-                    if (total === 0) {
-                        $("#pageInfo").text("0–0 of 0");
-                    } else {
-                        $("#pageInfo").text(from + "–" + to + " of " + total);
-                    }
-                    $("#prevPage").prop("disabled", page <= 1);
-                    $("#nextPage").prop("disabled", (page * pageSize) >= total);
-                }
-
-                $("#rowsPerPage").on("change", function () {
-                    pageSize = parseInt($(this).val(), 10);
-                    page = 1;
-                    renderTable();
-                });
-
-                $("#prevPage").on("click", function () {
-                    if (page > 1) {
-                        page--;
-                        renderTable();
-                    }
-                });
-
-                $("#nextPage").on("click", function () {
-                    page++;
-                    renderTable();
+                const updateCards = createComplaintList({
+                    stageBadge, isOverdue, openTicketMenu, closeTicketMenu,
+                    hideColumn: key => /^(taluka|gram panchayat)$|agent number|nodal officer|nodal remarks|assigned pdo executive|pdo exec number/i.test(key.trim())
                 });
 
                 $("#btnApply").on("click", function () {
@@ -664,78 +480,74 @@
                     $("#btnSaveBeforeModal").prop("disabled", !editable || !beforeImageFile);
                 }
 
+                function configureUpdate(row, fresh, state) {
+                    mobileEvidence = !!state.mobile;
+                    var status = state.status;
+                    var rework = mobileEvidence ? status === "PDO_REWORK_PENDING"
+                        : ["Rejected by EO", "Reopened by Citizen"].includes(row["Ticket Stage"]);
+                    var received = mobileEvidence ? status === "PDO_ACCEPTANCE_PENDING" : !fresh.pdo_accepted_date;
+                    var accepted = mobileEvidence && status === "PDO_RESOLUTION_PENDING";
+                    var inProcess = mobileEvidence && status === "PDO_IN_PROCESS";
+                    var legacyWork = !mobileEvidence && !received && !fresh.pdo_pdo_remark && !fresh.pdo_resolution_date;
+                    var editable = !received && (accepted || inProcess || rework || legacyWork);
+                    var select = document.getElementById("mStatus");
+                    var currentLabel = mobileEvidence ? PdoDashboardLabels.stage(row, status) : row["Ticket Stage"];
+                    select.replaceChildren(new Option(editable ? "Select status" : currentLabel, ""));
+                    if (status === "NOT_APPLICABLE") $("#remarksLabel").text("Rejection reason");
+                    if (accepted) select.add(new Option("In Process", "In Process"));
+                    if (inProcess) select.add(new Option("Not Applicable", "Not Applicable"));
+                    if (inProcess || legacyWork) select.add(new Option("Resolved", "Resolved"));
+                    if (rework) select.add(new Option("Resolved (Reworked)", "Resolved_Reworked"));
+
+                    $("#mCallerNumber").val(fresh.pdo_caller_number || row["Caller Number"] || "");
+                    $("#mCategory").val(fresh.issue_category || row["Issue Category"] || "");
+                    // A progress note must not silently become the reason for rejection or closure.
+                    $("#mRemarks").val(editable ? "" : (fresh.pdo_pdo_remark || ""));
+                    var returned = rework && row["Ticket Stage"] === "Rejected by EO";
+                    $("#eoRemarksBox").toggle(returned && !!row["EO Remarks"]);
+                    $("#eoRemarksText").text(row["EO Remarks"] || "");
+                    $("#rejectedBadge").toggle(returned);
+                    $("#acceptedBadge").text(inProcess ? "In Process" : "Accepted").toggle(editable && !rework);
+                    $("#pendingAcceptBadge").toggle(received);
+                    $("#lockedBadge").toggle(!editable && !received);
+                    $("#btnAcceptModal").prop("disabled", !received).toggle(received);
+                    $("#btnUpdateModal").toggle(editable);
+                    $("#btnCancelModal").text(editable || received ? "CANCEL" : "CLOSE");
+                    setModalEditable(editable);
+                    $("#mAfterImage").closest(".attach-block").toggle(!accepted && !received);
+                    $("#mAfterImage").prop("disabled", !editable || accepted);
+                    $("#btnSaveBeforeModal").toggle(mobileEvidence && editable);
+                    savedBeforePath = state.beforePath || "";
+                    photosRequired = editable && !accepted && state.photosRequired === true;
+                    $("#beforeTitle").text(accepted && state.photosRequired
+                        ? "BEFORE IMAGE (required by final update)"
+                        : "BEFORE IMAGE" + (editable ? (photosRequired ? " (required)" : " (optional)") : ""));
+                    $("#afterTitle").text("AFTER IMAGE" + (editable ? (photosRequired ? " (required)" : " (optional)") : ""));
+                    if (savedBeforePath) $("#beforeFileLabel").text("Before photo saved");
+                    showSavedBefore(savedBeforePath);
+                    refreshUpdateButtonState();
+                }
+
                 function loadTicketDetails(row) {
-                    var ticketId = row.pdo_ticket_id || row[columns[1]];
-                    var wasRejected = row["Ticket Stage"] === "Rejected by EO";
-                    var needsRework = wasRejected || row["Ticket Stage"] === "Reopened by Citizen";
-
-                    setModalEditable(false);
-
-                    callProcedure("sp_data_pdo_fetch", ["", ticketId, ""])
-                            .done(function (resp) {
-                                var alreadyAccepted = false;
-                                var alreadyUpdated = false;
-
-                                if (resp && resp.success && resp.result && resp.result.rows && resp.result.rows.length) {
-                                    var cols = resp.result.columns || [];
-                                    var r = resp.result.rows[0];
-                                    var freshRow = {};
-                                    cols.forEach(function (c, i) {
-                                        freshRow[c] = r[i];
-                                    });
-
-                                    alreadyAccepted = !!(freshRow.pdo_accepted_date && String(freshRow.pdo_accepted_date).trim() !== "");
-
-                                    var remarks = freshRow.pdo_pdo_remark;
-                                    alreadyUpdated = !!(remarks && String(remarks).trim() !== "") && !needsRework;
-                                    $("#mRemarks").val(needsRework ? "" : (freshRow.pdo_pdo_remark || ""));
-
-                                    if (freshRow.pdo_caller_number) {
-                                        $("#mCallerNumber").val(freshRow.pdo_caller_number);
-                                    }
-                                    if (freshRow.issue_category) {
-                                        $("#mCategory").val(freshRow.issue_category);
-                                    }
-                                }
-
-                                var eoRemarks = row["EO Remarks"];
-                                $("#eoRemarksBox").toggle(wasRejected && !!eoRemarks);
-                                $("#eoRemarksText").text(eoRemarks || "");
-                                $("#rejectedBadge").toggle(wasRejected);
-
-                                $("#acceptedBadge").toggle(alreadyAccepted);
-                                $("#btnAcceptModal").prop("disabled", alreadyAccepted).toggle(!alreadyAccepted);
-                                $("#pendingAcceptBadge").toggle(!alreadyAccepted);
-                                $("#lockedBadge").toggle(alreadyUpdated);
-                                setModalEditable(alreadyAccepted && !alreadyUpdated);
-                                $.post(UPDATE_URL, {action: "state", ticketId: ticketId})
-                                    .done(function (state) {
-                                        if (String(currentTicketId) !== String(ticketId) || !state || !state.success) return;
-                                        mobileEvidence = !!state.mobile;
-                                        if (mobileEvidence) {
-                                            var rework = state.status === "PDO_REWORK_PENDING";
-                                            var editable = rework || state.status === "PDO_RESOLUTION_PENDING";
-                                            var awaitingAcceptance = state.status === "PDO_ACCEPTANCE_PENDING";
-                                            $("#mStatusResolvedOpt").val(rework ? "Resolved_Reworked" : "Resolved")
-                                                .text(rework ? "Resolved (Reworked)" : "Resolved");
-                                            $("#btnAcceptModal").prop("disabled", !awaitingAcceptance).toggle(awaitingAcceptance);
-                                            $("#pendingAcceptBadge").toggle(awaitingAcceptance);
-                                            $("#lockedBadge").toggle(!editable && !awaitingAcceptance);
-                                            setModalEditable(editable);
-                                        }
-                                        savedBeforePath = state.beforePath || "";
-                                        $("#btnSaveBeforeModal").toggle(mobileEvidence);
-                                        if (mobileEvidence && savedBeforePath) {
-                                            $("#beforeFileLabel").text("Before photo saved");
-                                        }
-                                        showSavedBefore(mobileEvidence ? savedBeforePath : "");
-                                        refreshUpdateButtonState();
-                                    });
-                            })
-                            .fail(function () {
-                                setModalEditable(false);
-                                alert("Could not verify ticket status. Please try again.");
+                    var ticketId = currentTicketId;
+                    function failed() {
+                        if (currentRow !== row) return;
+                        setModalEditable(false);
+                        alert("Could not verify ticket status. Please try again.");
+                    }
+                    $.when(callProcedure("sp_data_pdo_fetch", ["", ticketId, ""]),
+                            $.post(UPDATE_URL, {action: "state", ticketId: ticketId}))
+                        .done(function (detailsResponse, stateResponse) {
+                            if (currentRow !== row) return;
+                            var resp = detailsResponse[0], state = stateResponse[0];
+                            if (!resp || !resp.success || !resp.result || !resp.result.rows || !resp.result.rows.length
+                                    || !state || !state.success) return failed();
+                            var fresh = {};
+                            resp.result.columns.forEach(function (key, i) {
+                                fresh[key] = resp.result.rows[0][i];
                             });
+                            configureUpdate(row, fresh, state);
+                        }).fail(failed);
                 }
 
                 function openModal(row) {
@@ -743,15 +555,11 @@
                     currentTicketId = row.pdo_ticket_id || row[columns[1]];
 
                     $("#modalTicketChip").text("#" + currentTicketId);
-                    $("#mStatus").val("");
-
-                    var wasRejectedForOption = row["Ticket Stage"] === "Rejected by EO";
-                    if (wasRejectedForOption || row["Ticket Stage"] === "Reopened by Citizen") {
-                        $("#mStatusResolvedOpt").val("Resolved_Reworked").text("Resolved (Reworked)");
-                    } else {
-                        $("#mStatusResolvedOpt").val("Resolved").text("Resolved");
-                    }
-
+                    $("#mStatus").empty();
+                    $("#remarksLabel").text("Remarks");
+                    $("#mRemarks").attr("placeholder", "Enter officer remarks");
+                    $("#btnCancelModal").text("CANCEL");
+                    $("#btnUpdateModal").hide();
                     $("#mRemarks").val("");
                     var isCitizen = String((row && row["Created By"]) || "").toLowerCase() === "citizen";
                     $("#personNumberLabel").text(isCitizen ? "Citizen Number" : "Caller Number");
@@ -762,6 +570,9 @@
                     afterImageFile = null;
                     mobileEvidence = false;
                     savedBeforePath = "";
+                    photosRequired = false;
+                    $("#beforeTitle").text("BEFORE IMAGE");
+                    $("#afterTitle").text("AFTER IMAGE");
                     showSavedBefore("");
                     $("#btnSaveBeforeModal").hide();
                     $("#beforeFileLabel").text("No file selected");
@@ -774,10 +585,11 @@
                     $("#pendingAcceptBadge").hide();
                     $("#rejectedBadge").hide();
                     $("#eoRemarksBox").hide();
-                    $("#btnAcceptModal").prop("disabled", true).show();
+                    $("#btnAcceptModal").prop("disabled", true).hide();
                     setModalEditable(false);
 
                     $("#modalOverlay").addClass("open");
+                    $("#modalOverlay .modal-body").scrollTop(0);
 
                     loadTicketDetails(row);
                 }
@@ -788,7 +600,7 @@
                     currentRow = null;
                 }
 
-                $("#btnCancelModal").on("click", closeModal);
+                $("#btnCloseUpdate, #btnCancelModal").on("click", closeModal);
                 $("#modalOverlay").on("click", function (e) {
                     if (e.target === this)
                         closeModal();
@@ -837,8 +649,9 @@
                     var complaintFieldsOk = $.trim($("#mCallerNumber").val() || "").length > 0
                         && $.trim($("#mCategory").val() || "").length > 0;
                     var baseEditable = !$("#mStatus").prop("disabled");
-                    var statusOk = (status === "Resolved" || status === "Resolved_Reworked");
-                    $("#btnUpdateModal").prop("disabled", !(baseEditable && statusOk && remarksOk && complaintFieldsOk));
+                    var statusOk = !!status;
+                    var photosOk = !photosRequired || ((savedBeforePath || beforeImageFile) && afterImageFile);
+                    $("#btnUpdateModal").prop("disabled", !(baseEditable && statusOk && remarksOk && complaintFieldsOk && photosOk));
                 }
 
                 $("#mBeforeImage").on("change", function (e) {
@@ -852,13 +665,19 @@
                         return;
                     }
                     var selectedBefore = (files && files[0]) || null;
+                    beforeImageFile = null;
+                    refreshUpdateButtonState();
+                    $("#btnSaveBeforeModal").prop("disabled", true);
                     window.compressPhotoFile(selectedBefore).then(function (compressed) {
+                        if (($("#mBeforeImage")[0].files[0] || null) !== selectedBefore) return;
                         beforeImageFile = compressed;
                         $("#beforeFileLabel").text(beforeImageFile ? beforeImageFile.name : "No file selected");
                         $("#btnSaveBeforeModal").prop("disabled", !beforeImageFile);
                         refreshUpdateButtonState();
                     }).catch(function (error) {
+                        if (($("#mBeforeImage")[0].files[0] || null) !== selectedBefore) return;
                         beforeImageFile = null;
+                        $("#mBeforeImage").val("");
                         $("#beforeFileLabel").text("No file selected");
                         alert(error.message || "Photo compression failed");
                     });
@@ -904,16 +723,34 @@
                         return;
                     }
                     var selectedAfter = (files && files[0]) || null;
+                    afterImageFile = null;
+                    refreshUpdateButtonState();
                     window.compressPhotoFile(selectedAfter).then(function (compressed) {
+                        if (($("#mAfterImage")[0].files[0] || null) !== selectedAfter) return;
                         afterImageFile = compressed;
                         $("#afterFileLabel").text(afterImageFile ? afterImageFile.name : "No file selected");
                         refreshUpdateButtonState();
                     }).catch(function (error) {
+                        if (($("#mAfterImage")[0].files[0] || null) !== selectedAfter) return;
                         afterImageFile = null;
+                        $("#mAfterImage").val("");
                         $("#afterFileLabel").text("No file selected");
                         alert(error.message || "Photo compression failed");
                     });
                 });
+
+                function refreshAfterAction(stage) {
+                    closeModal();
+                    if (stage) {
+                        activeStage = stage;
+                        slaOnlyFilter = false;
+                        $(".stat-card").attr("aria-pressed", "false");
+                        $(".stat-card[data-stage]").filter(function () {
+                            return this.dataset.stage === stage;
+                        }).attr("aria-pressed", "true");
+                    }
+                    fetchData();
+                }
 
                 $("#btnAcceptModal").on("click", function () {
                     if (!currentTicketId) {
@@ -922,6 +759,8 @@
                     }
 
                     var formData = new FormData();
+                    var $accept = $(this).prop("disabled", true);
+                    var accepting = currentRow;
                     formData.append("action", "accept");
                     formData.append("ticketId", currentTicketId);
                     formData.append("username", USERNAME || "test");
@@ -935,17 +774,21 @@
                     }).done(function (resp) {
                         if (resp && resp.success) {
                             alert("ticket accepted!");
-                            closeModal();
-                            fetchData();
+                            refreshAfterAction("Accepted");
                         } else {
                             alert((resp && resp.result) || "Failed to accept");
                         }
                     }).fail(function () {
                         alert("Failed to accept");
+                    }).always(function () {
+                        if (currentRow === accepting) $accept.prop("disabled", false);
                     });
                 });
 
                 $("#mStatus").on("change", function () {
+                    var rejected = this.value === "Not Applicable";
+                    $("#remarksLabel").text(rejected ? "Rejection reason" : "Remarks");
+                    $("#mRemarks").attr("placeholder", rejected ? "Explain why this complaint is not applicable" : "Enter officer remarks");
                     refreshUpdateButtonState();
                 });
                 $("#mRemarks, #mCallerNumber, #mCategory").on("input change", function () {
@@ -968,10 +811,6 @@
                         alert("please select status!");
                         return;
                     }
-                    if (status !== "Resolved" && status !== "Resolved_Reworked") {
-                        alert("Status must be set to Resolved to submit this update.");
-                        return;
-                    }
 
                     if (!$.trim($("#mRemarks").val() || "")) {
                         alert("Please enter remarks.");
@@ -982,12 +821,19 @@
                         return;
                     }
 
+                    if (($("#mBeforeImage")[0].files.length && !beforeImageFile)
+                            || ($("#mAfterImage")[0].files.length && !afterImageFile)) {
+                        alert("Wait for photo compression to finish or select the photo again.");
+                        return;
+                    }
                     if (beforeImageFile && $("#mBeforeImage")[0].files.length > 1) {
                         alert("Only one image can be attached for Before Image.");
                         return;
                     }
                     var formData = new FormData();
                     formData.append("ticketId", currentTicketId);
+                    var updating = currentRow;
+                    $(this).prop("disabled", true);
                     formData.append("status", status);
                     formData.append("remarks", $("#mRemarks").val());
                     formData.append("username", USERNAME || "test");
@@ -999,9 +845,9 @@
                     formData.append("grampanchayat", (currentRow && currentRow["Gram Panchayat"]) || "");
                     formData.append("category", (currentRow && currentRow.issue_category) || "");
 
-                    if (beforeImageFile && !mobileEvidence)
+                    if (beforeImageFile)
                         formData.append("beforeImage", beforeImageFile);
-                    if (afterImageFile)
+                    if (afterImageFile && !$("#mAfterImage").prop("disabled"))
                         formData.append("afterImage", afterImageFile);
 
                     $.ajax({
@@ -1013,14 +859,14 @@
                     }).done(function (resp) {
                         if (resp && resp.success) {
                             alert("status updated successfully!");
-                            closeModal();
-                            currentTicketId = null;
-                            fetchData();
+                            refreshAfterAction(mobileEvidence && status !== "Resolved_Reworked" ? status : "");
                         } else {
                             alert((resp && resp.result) || "Failed to update");
                         }
                     }).fail(function () {
                         alert("Failed to update");
+                    }).always(function () {
+                        if (currentRow === updating) refreshUpdateButtonState();
                     });
                 });
 
