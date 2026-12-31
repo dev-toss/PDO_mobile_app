@@ -202,6 +202,7 @@ public class CitizenComplaintServlet extends HttpServlet {
             }
             // All new complaints use direct PDO/EO routing. The legacy browser
             // procedure required an intermediate Nodal assignment.
+            MobileComplaintWorkflow.validateTalukReviewer(conn, category, taluka);
             String procedure = "sp_citizen_mobile_complaint_create_for_account";
             try (CallableStatement stmt = conn.prepareCall(
                     "{call " + procedure + "(?,?,?,?,?,?,?,?)}")) {
@@ -220,6 +221,7 @@ public class CitizenComplaintServlet extends HttpServlet {
                     ticketId = rs.getString("ticket_id");
                 }
             }
+            MobileComplaintWorkflow.applyTalukReviewer(conn, ticketId, category, taluka);
             if (!isMobileCitizenRequest(request)) {
                 try {
                     TicketAudit.record(conn, ticketId, "COMPLAINT_CREATED", phone,
@@ -450,7 +452,7 @@ public class CitizenComplaintServlet extends HttpServlet {
         String sql = "SELECT c.pdo_ticket_id, c.issue_category, c.pdo_taluka, "
                 + "c.pdo_gram_panchayat, c.pdo_complaint_remarks, c.pdo_creation_date, "
                 + "c.pdo_current_status, c.pdo_complaint_status, c.pdo_pdo_assigned, "
-                + "c.pdo_pdo_remark, c.pdo_eo_remarks, "
+                + "c.pdo_pdo_remark, c.pdo_eo_remarks, c.pdo_eo_assigned AS reviewer_name, "
                 + "CASE WHEN " + MobileComplaintWorkflow.CAN_REOPEN_SQL + " THEN 1 ELSE 0 END AS can_reopen, "
                 + "(SELECT v.rws_engineer_designation FROM pdo_village_data_new v "
                 + "WHERE v.pdo_taluka = c.pdo_taluka "

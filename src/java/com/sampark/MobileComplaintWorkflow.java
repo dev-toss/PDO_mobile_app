@@ -31,7 +31,7 @@ final class MobileComplaintWorkflow {
     static boolean applies(Connection conn, String ticketId) throws SQLException {
         try (PreparedStatement stmt = conn.prepareStatement(
                 "SELECT 1 FROM pdo_citizen_routing_reference "
-                + "WHERE ticket_id = ? AND recipient_role IN ('EO','AEE')")) {
+                + "WHERE ticket_id = ? AND recipient_role IN ('EO','AEE','AD-NREGA','AD-PR')")) {
             stmt.setString(1, ticketId);
             try (ResultSet rows = stmt.executeQuery()) {
                 return rows.next();
@@ -50,9 +50,7 @@ final class MobileComplaintWorkflow {
                 if (!rows.next()) return false;
                 String category = rows.getString("issue_category");
                 String assignedMobile = rows.getString("pdo_pdo_mobile_number");
-                boolean rws = category != null
-                        && category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water");
-                boolean allowedRole = rws
+                boolean allowedRole = isWaterCategory(category)
                         ? ("AE".equals(role) || "JE".equals(role))
                         : "PDO".equals(role);
                 return allowedRole && mobile.equals(assignedMobile);
@@ -70,12 +68,119 @@ final class MobileComplaintWorkflow {
                 if (!rows.next()) return false;
                 String category = rows.getString("issue_category");
                 String assignedMobile = rows.getString("pdo_eo_number");
-                boolean rws = category != null
-                        && category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water");
-                boolean allowedRole = rws ? "AEE".equals(role) : "EO".equals(role);
+                String expectedRole = reviewerRoleForCategory(category);
+                boolean allowedRole = expectedRole.equals(role);
                 return allowedRole && mobile.equals(assignedMobile);
             }
         }
+    }
+
+    // Match the category rule in the direct routing procedure.
+    private static boolean isWaterCategory(String category) {
+        return category != null && category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water");
+    }
+
+    static boolean canViewScopedCategory(String role, String category) {
+        if (category == null || category.trim().isEmpty()) return false;
+        if (OfficerRoles.isNonWaterMonitor(role)) return !isWaterCategory(category);
+        return ("EE".equalsIgnoreCase(role) || "AEE".equalsIgnoreCase(role)) && isWaterCategory(category);
+    }
+
+    static boolean canViewScopedTicket(Connection conn, String role, String ticketId) throws SQLException {
+        if (ticketId == null || ticketId.trim().isEmpty()) return false;
+        try (PreparedStatement statement = conn.prepareStatement(
+                "SELECT issue_category FROM pdo_crm_data WHERE pdo_ticket_id = ?")) {
+            statement.setString(1, ticketId);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() && canViewScopedCategory(role, rows.getString(1));
+            }
+        }
+    }
+
+    static String reviewerRoleForCategory(String category) {
+        String value = category == null ? "" : category.trim().toLowerCase(java.util.Locale.ROOT);
+        if (isWaterCategory(value)) return "AEE";
+        if (value.equals("v-b gram (narega)") || value.equals("vb gram g")) return "AD-NREGA";
+        if (value.equals("rural sanitation")) return "AD-PR";
+        return "EO";
+    }
+
+    static boolean usesTalukReviewer(String category) {
+        String role = reviewerRoleForCategory(category);
+        return "AD-NREGA".equals(role) || "AD-PR".equals(role);
+    }
+
+    static void validateTalukReviewer(Connection conn, String category, String taluk)
+            throws SQLException {
+        if (!usesTalukReviewer(category)) return;
+        String role = reviewerRoleForCategory(category);
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT 1 FROM pdo_taluk_reviewing_officer "
+                + "WHERE reviewer_role=? AND LOWER(TRIM(taluk))=LOWER(TRIM(?)) "
+                + "AND enabled='1' AND mobile_number REGEXP '^[0-9]{10}$'")) {
+            stmt.setString(1, role);
+            stmt.setString(2, taluk);
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (!rows.next()) {
+                    throw new IllegalStateException("No " + role
+                            + " reviewer mapping exists for Taluk " + taluk + ".");
+                }
+            }
+        }
+    }
+
+    static void applyTalukReviewer(Connection conn, String ticketId, String category, String taluk)
+            throws SQLException {
+        if (!usesTalukReviewer(category)) return;
+        String role = reviewerRoleForCategory(category);
+        String name;
+        String mobile;
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "SELECT officer_name,mobile_number FROM pdo_taluk_reviewing_officer "
+                + "WHERE reviewer_role=? AND LOWER(TRIM(taluk))=LOWER(TRIM(?)) "
+                + "AND enabled='1' LIMIT 1")) {
+            stmt.setString(1, role);
+            stmt.setString(2, taluk);
+            try (ResultSet rows = stmt.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException("Reviewer mapping disappeared.");
+                name = rows.getString(1);
+                mobile = rows.getString(2);
+            }
+        }
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "UPDATE pdo_crm_data SET pdo_eo_assigned=?,pdo_eo_number=?,"
+                + "pdo_eo_assigned_date=NOW(),pdo_last_modified_at=NOW() "
+                + "WHERE pdo_ticket_id=?")) {
+            stmt.setString(1, name);
+            stmt.setString(2, mobile);
+            stmt.setString(3, ticketId);
+            if (stmt.executeUpdate() != 1) throw new SQLException("Ticket reviewer update failed.");
+        }
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "UPDATE pdo_crm_history SET pdo_eo_assigned=?,pdo_eo_number=?,"
+                + "pdo_eo_assigned_date=NOW() WHERE pdo_ticket_id=? "
+                + "ORDER BY id DESC LIMIT 1")) {
+            stmt.setString(1, name);
+            stmt.setString(2, mobile);
+            stmt.setString(3, ticketId);
+            stmt.executeUpdate();
+        }
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "DELETE FROM pdo_citizen_routing_reference "
+                + "WHERE ticket_id=? AND recipient_role IN ('EO','AEE','AD-NREGA','AD-PR')")) {
+            stmt.setString(1, ticketId);
+            stmt.executeUpdate();
+        }
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "INSERT INTO pdo_citizen_routing_reference "
+                + "(ticket_id,recipient_role,recipient_number) VALUES (?,?,?)")) {
+            stmt.setString(1, ticketId);
+            stmt.setString(2, role);
+            stmt.setString(3, mobile);
+            stmt.executeUpdate();
+        }
+        TicketAudit.record(conn, ticketId, role + "_REFERENCED", "System",
+                RECEIVED, RECEIVED, null, null);
     }
 
     static void snapshot(Connection conn, String ticketId, String actor) throws SQLException {
@@ -102,9 +207,12 @@ final class MobileComplaintWorkflow {
     }
 
     static String nextStatus(String prior, String choice) {
-        if (ACCEPTED.equals(prior) && "In Process".equals(choice)) return IN_PROCESS;
-        if (IN_PROCESS.equals(prior) && "Not Applicable".equals(choice)) return NOT_APPLICABLE;
-        if (IN_PROCESS.equals(prior) && "Resolved".equals(choice)) return CLOSED;
+        if ((ACCEPTED.equals(prior) || IN_PROCESS.equals(prior))
+                && "In Process".equals(choice)) return IN_PROCESS;
+        if ((ACCEPTED.equals(prior) || IN_PROCESS.equals(prior))
+                && "Not Applicable".equals(choice)) return NOT_APPLICABLE;
+        if ((ACCEPTED.equals(prior) || IN_PROCESS.equals(prior))
+                && "Resolved".equals(choice)) return CLOSED;
         if (REWORK.equals(prior) && "Resolved_Reworked".equals(choice)) return REVIEW;
         throw new IllegalStateException("This update is not allowed at the current stage. Refresh the ticket.");
     }
@@ -175,11 +283,10 @@ final class MobileComplaintWorkflow {
     static String review(Connection conn, String ticketId, String actor, String remarks,
             boolean approve, String reviewerRole) throws SQLException {
         String next = approve ? APPROVED : REWORK;
-        boolean rws = "AEE".equals(reviewerRole);
-        String decisionStatus = approve ? (rws ? "Approved by AEE" : "Closed")
-                : (rws ? "Rejected by AEE" : "Rejected by EO");
-        String auditAction = approve ? (rws ? "AEE_APPROVED" : "EO_APPROVED")
-                : (rws ? "AEE_REJECTED" : "EO_REJECTED");
+        String decisionStatus = approve ? ("EO".equals(reviewerRole) ? "Closed"
+                : "Approved by " + reviewerRole)
+                : "Rejected by " + reviewerRole;
+        String auditAction = approve ? reviewerRole + "_APPROVED" : reviewerRole + "_REJECTED";
         String sql = "UPDATE pdo_crm_data SET pdo_current_status=?,pdo_complaint_status=?,"
                 + "pdo_eo_remarks=?,pdo_eo_verification_date=NOW(),pdo_last_modified_at=NOW(),pdo_last_modified_by=?"
                 + (approve ? "" : ",pdo_resolution_date=NULL,pdo_eo_reject_count=LEAST(255,COALESCE(pdo_eo_reject_count,0)+1)"
@@ -198,7 +305,7 @@ final class MobileComplaintWorkflow {
         }
         snapshot(conn, ticketId, actor);
         TicketAudit.record(conn, ticketId, auditAction, actor, REVIEW, next, null, null);
-        return approve ? (rws ? "Ticket approved by AEE and closed" : "Ticket approved and closed")
-                : (rws ? "Ticket returned to the same AE/JE" : "Ticket returned to the same PDO");
+        return approve ? "Ticket approved by " + reviewerRole + " and closed"
+                : "Ticket returned to the assigned officer by " + reviewerRole;
     }
 }

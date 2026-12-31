@@ -31,6 +31,13 @@ abstract final class AppConfig {
 
   static Uri? get pdoDashboardUri => _webUri(pdoDashboardWebUrl);
 
+  static Uri? officerDashboardUri(String role) => switch (role) {
+    'PDO' || 'AE' || 'JE' => pdoDashboardUri,
+    'EO' || 'AEE' || 'AD-NREGA' || 'AD-PR' => eoDashboardUri,
+    'CEO' || 'EE' || 'DS' || 'PD' || 'CPO' => ceoDashboardUri,
+    _ => null,
+  };
+
   static Uri? _webUri(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty || uri.scheme != 'https') {

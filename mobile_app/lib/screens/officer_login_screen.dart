@@ -7,16 +7,6 @@ import '../app_config.dart';
 import 'portal_screen.dart';
 
 const _officerChannel = MethodChannel('pdo.crm/file_picker');
-const _roles = ['PDO', 'EO', 'CEO', 'AE', 'JE', 'AEE', 'EE'];
-const _roleLabels = <String, String>{
-  'PDO': 'PDO',
-  'EO': 'EO',
-  'CEO': 'CEO',
-  'AE': 'AE',
-  'JE': 'JE',
-  'AEE': 'AEE',
-  'EE': 'EE',
-};
 
 class OfficerLoginScreen extends StatefulWidget {
   const OfficerLoginScreen({
@@ -34,7 +24,6 @@ class OfficerLoginScreen extends StatefulWidget {
 class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
   final _username = TextEditingController();
   final _password = TextEditingController();
-  String _role = 'PDO';
   String? _error;
   bool _busy = true;
   bool _showPassword = false;
@@ -88,19 +77,9 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Uri? _dashboardUri(String role) => switch (role) {
-    'PDO' => AppConfig.pdoDashboardUri,
-    'EO' => AppConfig.eoDashboardUri,
-    'CEO' => AppConfig.ceoDashboardUri,
-    'AE' || 'JE' => AppConfig.pdoDashboardUri,
-    'AEE' => AppConfig.eoDashboardUri,
-    'EE' => AppConfig.ceoDashboardUri,
-    _ => null,
-  };
-
   Future<void> _openDashboard(String role) async {
     if (!mounted || _openingDashboard) return;
-    final uri = _dashboardUri(role);
+    final uri = AppConfig.officerDashboardUri(role);
     if (uri == null) {
       setState(() {
         _busy = false;
@@ -129,11 +108,7 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
     try {
       final result = await _request(
         'officerLogin',
-        body: {
-          'username': _username.text.trim(),
-          'password': _password.text,
-          'role': _role,
-        },
+        body: {'username': _username.text.trim(), 'password': _password.text},
       );
       if (result?['success'] == true) {
         await _openDashboard(result!['role'] as String);
@@ -217,33 +192,10 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
                       children: [
                         Text(
                           tr(
-                            'Choose your dashboard',
+                            'Sign in with your account',
                             'ನಿಮ್ಮ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಆಯ್ಕೆಮಾಡಿ',
                           ),
                           style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          initialValue: _role,
-                          decoration: InputDecoration(
-                            labelText: tr('Role', 'Role'),
-                          ),
-                          items: [
-                            for (final role in _roles)
-                              DropdownMenuItem<String>(
-                                value: role,
-                                child: Text(_roleLabels[role]!),
-                              ),
-                          ],
-                          onChanged: _busy
-                              ? null
-                              : (value) {
-                                  if (value == null) return;
-                                  setState(() {
-                                    _role = value;
-                                    _error = null;
-                                  });
-                                },
                         ),
                         const SizedBox(height: 12),
                         TextField(
@@ -296,10 +248,7 @@ class _OfficerLoginScreenState extends State<OfficerLoginScreen> {
                         TextButton(
                           onPressed: _forgotPassword,
                           child: Text(
-                            tr(
-                              'Forgot password?',
-                              'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದೀರಾ?',
-                            ),
+                            tr('Forgot password?', 'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದೀರಾ?'),
                           ),
                         ),
                       ],

@@ -242,6 +242,17 @@
                     return "AE/JE";
                 }
 
+                function reviewerLabel(item) {
+                    if (item.reviewer_name && /AD-NREGA|AD-PR|AEE|EO/i.test(item.reviewer_name)) {
+                        return item.reviewer_name;
+                    }
+                    var category = String(item.issue_category || "").trim().toLowerCase();
+                    if (category === "v-b gram (narega)" || category === "vb gram g") return "AD-NREGA";
+                    if (category === "rural sanitation") return "AD-PR";
+                    if (category.indexOf("rural drinking water") >= 0) return rwsOfficer(item) || "AEE";
+                    return "EO";
+                }
+
                 function showNotice($notice, kind, message) {
                     $notice.removeClass("error success").addClass(kind).text(t(message)).show();
                 }
@@ -260,8 +271,8 @@
                             && item.pdo_complaint_status === "Resolved_Reworked") {
                         return t("Rework submitted — AEE review pending");
                     }
-                    if (officer && item.pdo_current_status === "EO_REVIEW_PENDING") {
-                        return t("Under AEE review");
+                    if (item.pdo_current_status === "EO_REVIEW_PENDING") {
+                        return t("Under " + reviewerLabel(item) + " review");
                     }
                     if (item.pdo_current_status === "PDO_REWORK_PENDING") {
                         return t(item.pdo_complaint_status === "Rejected by EO"
@@ -387,7 +398,7 @@
                             && String(item.pdo_complaint_status || "").indexOf("Rejected by") === 0
                             && item.pdo_eo_remarks) {
                         $item.append($("<p></p>").text(
-                            t(rwsOfficer(item) ? "AEE remarks: " : "EO remarks: ")
+                            t(reviewerLabel(item) + " remarks: ")
                             + item.pdo_eo_remarks));
                     }
                     if (item.pdo_current_status === "CLOSED_BY_PDO") {

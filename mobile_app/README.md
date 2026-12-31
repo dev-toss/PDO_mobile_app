@@ -15,23 +15,30 @@ flutter run -d <device-id>
 
 If Flutter reports pending Android SDK licenses, run `flutter doctor --android-licenses`. In VS Code, select the phone and launch **PDO CRM (hot reload)**. Dart changes can hot reload; changes to Kotlin or Android configuration require a rebuild. Hosted HTML, servlet and SQL changes must be deployed to the server and verified in a freshly opened WebView.
 
-The officer sign-in role selector is a dropdown with separate `PDO`, `EO`, `CEO`,
-`AE`, `JE`, `AEE` and `EE` choices. AE and JE open the PDO dashboard family,
-AEE opens the EO dashboard family, and EE opens the CEO monitoring family. The
-existing PDO, EO and CEO destinations remain unchanged.
+Officer sign-in uses only the mobile number and password. The server reads the
+stored account role and opens the matching dashboard automatically. PDO, AE and
+JE open the PDO dashboard family; EO, AEE, AD-NREGA and AD-PR open the reviewer
+dashboard family. CEO, EE, Deputy Secretary (DS), Project Director (PD) and
+Chief Planning Officer (CPO) open the same monitoring dashboard on sign-in and
+session restoration. EE monitors Rural Drinking Water only. DS, PD and CPO monitor
+all other complaint categories district-wide. These four roles are read-only.
+The server enforces category access; an APK that already routes the new roles
+to the monitoring dashboard needs only the updated WAR for this scope change.
 
 The officer sign-in password reset link follows the home-screen language selection.
 
 On **New complaint**, the Android WebView displays selected photos in a responsive grid. Each preview shows the whole image and a **Remove** button, without a filename. Removing a photo also removes it from the upload. Each complaint allows four photos plus one voice note, up to 5 MB combined. Update both the hosted WAR and the APK; older APKs stop at four files total.
 
-## Build and deliver a release APK
+## Build and deliver the APKs
 
 Run from this directory:
 
 ```powershell
 flutter build apk --release
+flutter build apk --debug
 New-Item -ItemType Directory -Force ../Downloads | Out-Null
 Copy-Item build/app/outputs/flutter-apk/app-release.apk ../Downloads/Gramaphone-Chitradurga-release.apk -Force
+Copy-Item build/app/outputs/flutter-apk/app-debug.apk ../Downloads/Gramaphone-Chitradurga-debug.apk -Force
 ```
 
 The package ID is `com.pdo.pdo_crm_mobile`. The current [Gradle configuration](android/app/build.gradle.kts) uses debug signing even for `--release`; configure the intended production signing key before distributing production builds. To update a compatible connected installation without clearing its data:

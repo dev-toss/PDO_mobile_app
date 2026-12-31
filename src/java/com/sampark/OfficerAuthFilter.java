@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
@@ -16,12 +15,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 public class OfficerAuthFilter implements Filter {
-    private static final Map<String, Set<String>> DASHBOARD_ROLES = new java.util.HashMap<String, Set<String>>();
-    static {
-        DASHBOARD_ROLES.put("/pdodashboard.html", set("PDO", "AE", "JE"));
-        DASHBOARD_ROLES.put("/eodashboard.html", set("EO", "AEE"));
-        DASHBOARD_ROLES.put("/ceodashboard.html", set("CEO", "EE"));
-    }
+    private static final Set<String> DASHBOARDS = set("/pdodashboard.html", "/eodashboard.html", "/ceodashboard.html");
 
     @Override public void init(FilterConfig config) {}
     @Override public void destroy() {}
@@ -31,23 +25,15 @@ public class OfficerAuthFilter implements Filter {
             throws IOException, ServletException {
         HttpServletRequest http = (HttpServletRequest) request;
         HttpServletResponse resp = (HttpServletResponse) response;
-        String path = http.getRequestURI().substring(http.getContextPath().length());
+        String path = http.getServletPath();
         String role = OfficerAuthServlet.sessionRole(http);
-        Set<String> requiredRoles = DASHBOARD_ROLES.get(path);
-
-        if (requiredRoles != null) {
-            if (role != null && !requiredRoles.contains(role)) {
-                String target = OfficerAuthServlet.dashboardPath(role);
-                resp.sendRedirect(http.getContextPath() + "/" + target);
-                return;
-            }
+        if (role != null && DASHBOARDS.contains(path) && !OfficerRoles.canOpenDashboard(role, path)) {
+            resp.sendRedirect(http.getContextPath() + "/" + OfficerAuthServlet.dashboardPath(role));
+            return;
         }
 
         String requiredActionRole = actionRole(path);
-        boolean officerResource = "/Api".equals(path) || "/FileDownload".equals(path)
-                || requiredActionRole != null;
-        if (officerResource && role != null
-                && requiredActionRole != null && !actionAllowed(requiredActionRole, role)) {
+        if (role != null && requiredActionRole != null && !actionAllowed(requiredActionRole, role)) {
             resp.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
@@ -59,9 +45,20 @@ public class OfficerAuthFilter implements Filter {
 
     private static String actionRole(String path) {
         switch (path) {
+            case "/statusupdate":
             case "/pdo/status-update": return "PDO";
+            case "/EoReviewActionServlet":
             case "/eo/review-action": return "EO";
+            case "/CeoUploadActionServlet":
             case "/ceo/upload-action": return "CEO";
+            case "/adminpanel.html":
+            case "/villagemaster.html":
+            case "/slamaster.html":
+            case "/officer-account-master":
+            case "/village-master":
+            case "/VillageMasterServlet":
+            case "/sla-master":
+            case "/SlaMasterServlet": return "ADMIN";
             default: return null;
         }
     }
@@ -71,7 +68,8 @@ public class OfficerAuthFilter implements Filter {
             return "PDO".equals(role) || "AE".equals(role) || "JE".equals(role);
         }
         if ("EO".equals(action)) {
-            return "EO".equals(role) || "AEE".equals(role);
+            return "EO".equals(role) || "AEE".equals(role)
+                    || "AD-NREGA".equals(role) || "AD-PR".equals(role);
         }
         return action.equals(role);
     }
@@ -79,6 +77,10 @@ public class OfficerAuthFilter implements Filter {
     static boolean procedureAllowed(String role, String procedure) {
         if (role == null || procedure == null) return false;
         String name = procedure.toLowerCase(Locale.ROOT);
+        if (OfficerRoles.isMonitor(role)) {
+            return "sp_data_ceo_rtm".equals(name) || "sp_data_ceo_fetch".equals(name)
+                    || "sp_ticket_history".equals(name) || "sp_fetchdropdowns".equals(name);
+        }
         if ("sp_fetchdropdowns".equals(name) || "sp_ticket_history".equals(name)) return true;
         switch (role) {
             case "PDO":
@@ -87,9 +89,10 @@ public class OfficerAuthFilter implements Filter {
                 return set("sp_data_pdo_rtm", "sp_data_pdo_fetch").contains(name);
             case "EO":
             case "AEE":
+            case "AD-NREGA":
+            case "AD-PR":
                 return set("sp_data_eo_rtm", "sp_data_eo_fetch").contains(name);
             case "CEO":
-            case "EE":
                 return set("sp_data_ceo_rtm", "sp_data_ceo_fetch",
                         "sp_fetchdropdownscascade").contains(name);
             default:

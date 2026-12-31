@@ -51,12 +51,10 @@ public class OfficerAuthServlet extends HttpServlet {
                 if (previous != null && previous.getAttribute(SESSION_ROLE) != null) previous.invalidate();
                 String loginId = body.optString("username", "").trim();
                 String password = body.optString("password", "");
-                String role = body.optString("role", "").trim().toUpperCase();
-                String roleCode = roleCode(role);
-                if (roleCode == null || loginId.isEmpty() || password.isEmpty()) {
+                if (loginId.isEmpty() || password.isEmpty()) {
                     response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                    result.put("success", false).put("message", "Enter mobile number, password, and role.");
-                } else authenticate(request, loginId, password, role, roleCode, result, response);
+                    result.put("success", false).put("message", "Enter mobile number and password.");
+                } else authenticate(request, loginId, password, result, response);
             }
         } catch (IllegalStateException error) {
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
@@ -70,7 +68,7 @@ public class OfficerAuthServlet extends HttpServlet {
     }
 
     private void authenticate(HttpServletRequest request, String mobile, String password,
-            String role, String roleCode, JSONObject result, HttpServletResponse response) throws Exception {
+            JSONObject result, HttpServletResponse response) throws Exception {
         if (!mobile.matches("[0-9]{10}")) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             result.put("success", false).put("message", "Enter a valid 10-digit mobile number.");
@@ -78,22 +76,31 @@ public class OfficerAuthServlet extends HttpServlet {
         }
         try (Connection connection = Config.getConnection()) {
             if (connection == null) throw new IllegalStateException("Officer authentication database is unavailable.");
-            String sql = "SELECT password_ciphertext, status FROM officer_account_master "
-                    + "WHERE mobile_number = ? AND role_code = ?";
+            String sql = "SELECT password_ciphertext, status, role_name, role_code "
+                    + "FROM officer_account_master WHERE mobile_number = ?";
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, mobile);
-                statement.setInt(2, Integer.parseInt(roleCode));
                 try (ResultSet rows = statement.executeQuery()) {
-                    if (!rows.next() || !"A".equalsIgnoreCase(rows.getString("status"))
-                            || !constantTimeEquals(password, OfficerCrypto.decrypt(rows.getString("password_ciphertext")))) {
+                    String role = null;
+                    int roleCode = 0;
+                    int matches = 0;
+                    while (rows.next()) {
+                        if ("A".equalsIgnoreCase(rows.getString("status"))
+                                && constantTimeEquals(password,
+                                OfficerCrypto.decrypt(rows.getString("password_ciphertext")))) {
+                            role = rows.getString("role_name").trim().toUpperCase();
+                            roleCode = rows.getInt("role_code");
+                            matches++;
+                        }
+                    }
+                    if (matches != 1 || roleCode == 0 || OfficerRoles.code(role) != roleCode) {
                         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                        result.put("success", false).put("message", "Mobile number, password, or role is incorrect.");
+                        result.put("success", false).put("message", "Mobile number or password is incorrect.");
                         return;
                     }
                     try (PreparedStatement update = connection.prepareStatement(
-                            "UPDATE officer_account_master SET last_login_at = NOW(), updated_at = NOW() WHERE mobile_number = ? AND role_code = ?")) {
+                            "UPDATE officer_account_master SET last_login_at = NOW(), updated_at = NOW() WHERE mobile_number = ?")) {
                         update.setString(1, mobile);
-                        update.setInt(2, Integer.parseInt(roleCode));
                         update.executeUpdate();
                     }
                     HttpSession session = request.getSession(true);
@@ -122,11 +129,6 @@ public class OfficerAuthServlet extends HttpServlet {
             statement.executeUpdate();
         }
         result.put("success", true).put("message", "Password reset request sent to User Master.");
-    }
-
-    private static String roleCode(String role) {
-        int code = OfficerRoles.code(role);
-        return code == 0 ? null : String.valueOf(code);
     }
 
     static String dashboardPath(String role) {

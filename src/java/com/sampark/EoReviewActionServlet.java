@@ -79,8 +79,11 @@ public class EoReviewActionServlet extends HttpServlet {
                 conn.commit();
                 return json.put("success", true).put("result", message);
             }
-            if ("AEE".equals(OfficerAuthServlet.sessionRole(req))) {
-                throw new IllegalStateException("AEE review is restricted to Rural Drinking Water complaints.");
+            String sessionReviewerRole = OfficerAuthServlet.sessionRole(req);
+            if ("AEE".equals(sessionReviewerRole)
+                    || "AD-NREGA".equals(sessionReviewerRole)
+                    || "AD-PR".equals(sessionReviewerRole)) {
+                throw new IllegalStateException("This reviewer is restricted to direct routed complaints.");
             }
             String previousStatus = TicketAudit.status(conn, ticketId);
             CallableStatement stmt = conn.prepareCall("call sp_eo_review_action(?,?,?,?)");

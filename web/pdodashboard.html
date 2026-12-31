@@ -156,12 +156,14 @@
                     </div>
 
                     <div class="modal-row">
-                        <div class="attach-block" style="flex:1;">
+                        <div class="attach-block" id="beforeImageBlock" style="flex:1;">
                             <div class="attach-block-title" id="beforeTitle">BEFORE IMAGE</div>
                             <div class="attach-row">
                                 <label class="file-select-btn" for="mBeforeImage">SELECT IMAGE</label>
                                 <input type="file" id="mBeforeImage" class="hidden-file-input" accept="image/*" />
                                 <span id="beforeFileLabel">No file selected</span>
+                                <button type="button" class="btn btn-outline" id="btnRemoveBeforeModal"
+                                        style="display:none;">REMOVE</button>
                             </div>
                             <div class="evidence-actions" style="display:flex;align-items:center;gap:6px;margin-top:8px;">
                                 <button type="button" class="btn btn-outline" id="btnSaveBeforeModal" title="Save before photo" aria-label="Save before photo" style="display:none;margin:0;padding:5px 9px;line-height:1;">
@@ -172,13 +174,16 @@
                                 </a>
                             </div>
                         </div>
-                        <div class="attach-block" style="flex:1;">
+                        <div class="attach-block" id="afterImageBlock" style="flex:1;">
                             <div class="attach-block-title" id="afterTitle">AFTER IMAGE</div>
                             <div class="attach-row">
                                 <label class="file-select-btn" for="mAfterImage">SELECT IMAGE</label>
                                 <input type="file" id="mAfterImage" class="hidden-file-input" accept="image/*" />
                                 <span id="afterFileLabel">No file selected</span>
+                                <button type="button" class="btn btn-outline" id="btnRemoveAfterModal"
+                                        style="display:none;">REMOVE</button>
                             </div>
+                            <div id="photoRuleNotice" class="hint" style="display:none;"></div>
                         </div>
                     </div>
 
@@ -230,6 +235,21 @@
                     window.open(this.href, "_blank");
                 });
 
+                $("#btnRemoveBeforeModal").on("click", function () {
+                    beforeImageFile = null;
+                    $("#mBeforeImage").val("");
+                    $("#beforeFileLabel").text(savedBeforePath ? "Before photo saved" : "No file selected");
+                    $(this).hide();
+                    refreshUpdateButtonState();
+                });
+                $("#btnRemoveAfterModal").on("click", function () {
+                    afterImageFile = null;
+                    $("#mAfterImage").val("");
+                    $("#afterFileLabel").text("No file selected");
+                    $(this).hide();
+                    syncEvidenceForStatus($("#mStatus").val(), true, false);
+                    refreshUpdateButtonState();
+                });
 
                 var activeStage = "Received";
                 var allRows = [];
@@ -494,9 +514,11 @@
                     var currentLabel = mobileEvidence ? PdoDashboardLabels.stage(row, status) : row["Ticket Stage"];
                     select.replaceChildren(new Option(editable ? "Select status" : currentLabel, ""));
                     if (status === "NOT_APPLICABLE") $("#remarksLabel").text("Rejection reason");
-                    if (accepted) select.add(new Option("In Process", "In Process"));
-                    if (inProcess) select.add(new Option("Not Applicable", "Not Applicable"));
-                    if (inProcess || legacyWork) select.add(new Option("Resolved", "Resolved"));
+                    if (accepted || inProcess || legacyWork) {
+                        select.add(new Option("Resolved", "Resolved"));
+                        select.add(new Option("In Process", "In Process"));
+                        select.add(new Option("Not Applicable", "Not Applicable"));
+                    }
                     if (rework) select.add(new Option("Resolved (Reworked)", "Resolved_Reworked"));
 
                     $("#mCallerNumber").val(fresh.pdo_caller_number || row["Caller Number"] || "");
@@ -514,15 +536,10 @@
                     $("#btnUpdateModal").toggle(editable);
                     $("#btnCancelModal").text(editable || received ? "CANCEL" : "CLOSE");
                     setModalEditable(editable);
-                    $("#mAfterImage").closest(".attach-block").toggle(!accepted && !received);
-                    $("#mAfterImage").prop("disabled", !editable || accepted);
                     $("#btnSaveBeforeModal").toggle(mobileEvidence && editable);
                     savedBeforePath = state.beforePath || "";
-                    photosRequired = editable && !accepted && state.photosRequired === true;
-                    $("#beforeTitle").text(accepted && state.photosRequired
-                        ? "BEFORE IMAGE (required by final update)"
-                        : "BEFORE IMAGE" + (editable ? (photosRequired ? " (required)" : " (optional)") : ""));
-                    $("#afterTitle").text("AFTER IMAGE" + (editable ? (photosRequired ? " (required)" : " (optional)") : ""));
+                    photosRequired = editable && state.photosRequired === true;
+                    syncEvidenceForStatus(status, editable, received);
                     if (savedBeforePath) $("#beforeFileLabel").text("Before photo saved");
                     showSavedBefore(savedBeforePath);
                     refreshUpdateButtonState();
@@ -571,6 +588,7 @@
                     mobileEvidence = false;
                     savedBeforePath = "";
                     photosRequired = false;
+                    $("#btnRemoveBeforeModal, #btnRemoveAfterModal, #photoRuleNotice").hide();
                     $("#beforeTitle").text("BEFORE IMAGE");
                     $("#afterTitle").text("AFTER IMAGE");
                     showSavedBefore("");
@@ -650,8 +668,32 @@
                         && $.trim($("#mCategory").val() || "").length > 0;
                     var baseEditable = !$("#mStatus").prop("disabled");
                     var statusOk = !!status;
-                    var photosOk = !photosRequired || ((savedBeforePath || beforeImageFile) && afterImageFile);
+                    var finalChoice = status === "Resolved" || status === "Not Applicable"
+                        || status === "Resolved_Reworked";
+                    var photosOk = !photosRequired || !finalChoice;
+                    if (finalChoice) {
+                        var hasBefore = Boolean(savedBeforePath || beforeImageFile);
+                        var hasAfter = Boolean(afterImageFile);
+                        photosOk = status === "Not Applicable"
+                            ? !(hasBefore && hasAfter)
+                            : (!photosRequired || (hasBefore && hasAfter));
+                    }
                     $("#btnUpdateModal").prop("disabled", !(baseEditable && statusOk && remarksOk && complaintFieldsOk && photosOk));
+                }
+
+                function syncEvidenceForStatus(status, editable, received) {
+                    var notApplicable = status === "Not Applicable";
+                    var visible = editable && !received;
+                    var hasAfter = Boolean(afterImageFile);
+                    $("#afterImageBlock").toggle(visible && (!notApplicable || hasAfter));
+                    $("#mAfterImage").prop("disabled", !visible);
+                    $("#photoRuleNotice").toggle(notApplicable && hasAfter
+                        && Boolean(savedBeforePath || beforeImageFile))
+                        .text("Not Applicable allows zero or one proof photo. Remove one selected photo if both are selected.");
+                    $("#beforeTitle").text(notApplicable
+                        ? "PROOF IMAGE (optional)"
+                        : "BEFORE IMAGE" + (photosRequired ? " (required)" : " (optional)"));
+                    $("#afterTitle").text("AFTER IMAGE" + (photosRequired ? " (required)" : " (optional)"));
                 }
 
                 $("#mBeforeImage").on("change", function (e) {
@@ -660,6 +702,7 @@
                         alert("Only one image can be attached for Before Image.");
                         $(this).val("");
                         beforeImageFile = null;
+                        $("#btnRemoveBeforeModal").hide();
                         $("#beforeFileLabel").text("No file selected");
                         refreshUpdateButtonState();
                         return;
@@ -671,12 +714,14 @@
                     window.compressPhotoFile(selectedBefore).then(function (compressed) {
                         if (($("#mBeforeImage")[0].files[0] || null) !== selectedBefore) return;
                         beforeImageFile = compressed;
+                        $("#btnRemoveBeforeModal").toggle(!!beforeImageFile);
                         $("#beforeFileLabel").text(beforeImageFile ? beforeImageFile.name : "No file selected");
                         $("#btnSaveBeforeModal").prop("disabled", !beforeImageFile);
                         refreshUpdateButtonState();
                     }).catch(function (error) {
                         if (($("#mBeforeImage")[0].files[0] || null) !== selectedBefore) return;
                         beforeImageFile = null;
+                        $("#btnRemoveBeforeModal").hide();
                         $("#mBeforeImage").val("");
                         $("#beforeFileLabel").text("No file selected");
                         alert(error.message || "Photo compression failed");
@@ -702,6 +747,7 @@
                         savedBeforePath = response.beforePath;
                         showSavedBefore(savedBeforePath);
                         beforeImageFile = null;
+                        $("#btnRemoveBeforeModal").hide();
                         $("#mBeforeImage").val("");
                         $("#beforeFileLabel").text("Before photo saved");
                         refreshUpdateButtonState();
@@ -718,6 +764,7 @@
                         alert("Only one image can be attached for After Image.");
                         $(this).val("");
                         afterImageFile = null;
+                        $("#btnRemoveAfterModal").hide();
                         $("#afterFileLabel").text("No file selected");
                         refreshUpdateButtonState();
                         return;
@@ -728,11 +775,14 @@
                     window.compressPhotoFile(selectedAfter).then(function (compressed) {
                         if (($("#mAfterImage")[0].files[0] || null) !== selectedAfter) return;
                         afterImageFile = compressed;
+                        $("#btnRemoveAfterModal").toggle(!!afterImageFile);
+                        syncEvidenceForStatus($("#mStatus").val(), true, false);
                         $("#afterFileLabel").text(afterImageFile ? afterImageFile.name : "No file selected");
                         refreshUpdateButtonState();
                     }).catch(function (error) {
                         if (($("#mAfterImage")[0].files[0] || null) !== selectedAfter) return;
                         afterImageFile = null;
+                        $("#btnRemoveAfterModal").hide();
                         $("#mAfterImage").val("");
                         $("#afterFileLabel").text("No file selected");
                         alert(error.message || "Photo compression failed");
@@ -789,6 +839,7 @@
                     var rejected = this.value === "Not Applicable";
                     $("#remarksLabel").text(rejected ? "Rejection reason" : "Remarks");
                     $("#mRemarks").attr("placeholder", rejected ? "Explain why this complaint is not applicable" : "Enter officer remarks");
+                    syncEvidenceForStatus(this.value, !$("#mStatus").prop("disabled"), false);
                     refreshUpdateButtonState();
                 });
                 $("#mRemarks, #mCallerNumber, #mCategory").on("input change", function () {

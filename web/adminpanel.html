@@ -200,6 +200,15 @@
 
       #refreshList { padding-inline: 16px; }
 
+      #addOfficer summary {
+        cursor: pointer;
+        color: var(--primary);
+        font-weight: 650;
+        margin-bottom: 12px;
+      }
+
+      #createOfficer button { padding-inline: 16px; }
+
       #notice { display: none; }
       #notice.error, #notice.success {
         display: block;
@@ -381,6 +390,32 @@
               <section class="panel">
                 <div class="list-header">
                   <h2>Officer Accounts</h2>
+                  <details id="addOfficer">
+                    <summary>Add officer</summary>
+                    <form id="createOfficer" class="list-filters">
+                      <div class="field">
+                        <label for="newName">Officer name</label>
+                        <input id="newName" name="officerName" maxlength="200" required />
+                      </div>
+                      <div class="field">
+                        <label for="newMobile">Mobile number</label>
+                        <input id="newMobile" name="mobileNumber" type="tel" inputmode="numeric"
+                               pattern="[0-9]{10}" maxlength="10" required />
+                      </div>
+                      <div class="field">
+                        <label for="newRole">Officer role</label>
+                        <select id="newRole" name="roleName" required>
+                          <option value="">Select role</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="newPassword">Password</label>
+                        <input id="newPassword" name="password" type="password"
+                               autocomplete="new-password" maxlength="200" required />
+                      </div>
+                      <button type="submit" class="btn btn-primary">Create account</button>
+                    </form>
+                  </details>
                   <div class="list-filters">
                     <div class="field">
                       <label for="search">Search</label
@@ -397,6 +432,11 @@
                         <option>JE</option>
                         <option>AEE</option>
                         <option>EE</option>
+                        <option>AD-NREGA</option>
+                        <option>AD-PR</option>
+                        <option value="DS">DS — Deputy Secretary</option>
+                        <option value="PD">PD — Project Director</option>
+                        <option value="CPO">CPO — Chief Planning Officer</option>
                       </select>
                     </div>
                     <div class="field">
@@ -468,6 +508,27 @@
           notice.className = "notice " + kind;
           notice.textContent = text;
         }
+        const roles = Array.from(document.getElementById("roleFilter").options).slice(1);
+        const createForm = document.getElementById("createOfficer");
+        roles.forEach((option) => document.getElementById("newRole").add(option.cloneNode(true)));
+        createForm.onsubmit = async (event) => {
+          event.preventDefault();
+          const submit = createForm.querySelector("button");
+          submit.disabled = true;
+          try {
+            const fields = Object.fromEntries(new FormData(createForm));
+            const data = await request("POST", { action: "create", ...fields });
+            if (!data.success) throw new Error(data.message || "Could not create account");
+            createForm.reset();
+            document.getElementById("addOfficer").open = false;
+            resetAndLoad();
+            show("Account created", "success");
+          } catch (error) {
+            show(error.message, "error");
+          } finally {
+            submit.disabled = false;
+          }
+        };
         function load(page = 1) {
           currentPage = page;
           const query = new URLSearchParams({
@@ -518,11 +579,10 @@
                 password.type = "password";
                 const role = document.createElement("select");
                 role.className = "row-input";
-                ["PDO", "EO", "CEO", "AE", "JE", "AEE", "EE"].forEach((v) => {
-                  const o = document.createElement("option");
-                  o.value = v;
-                  o.textContent = v;
-                  role.appendChild(o);
+                roles.forEach((option) => {
+                  const item = new Option(option.value, option.value);
+                  item.title = option.text;
+                  role.add(item);
                 });
                 role.value = a.roleName;
                 role.disabled = true;

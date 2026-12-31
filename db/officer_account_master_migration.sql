@@ -1,6 +1,7 @@
 -- Mobile officer authentication tables.
 -- Citizen accounts and complaint data are intentionally untouched.
--- Role codes: PDO=36, EO=37, CEO=38, AE=39, JE=40, AEE=41, EE=42.
+-- Role codes: PDO=36, EO=37, CEO=38, AE=39, JE=40, AEE=41, EE=42,
+-- AD-NREGA=43, AD-PR=44, DS=45, PD=46, CPO=47.
 USE KARNATAKA_PDO_MOBILE;
 
 CREATE TABLE IF NOT EXISTS officer_account_master (

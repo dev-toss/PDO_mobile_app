@@ -208,7 +208,7 @@ public class statusupdate extends HttpServlet {
                 afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
                 conn.setAutoCommit(false);
                 if (!"In Process".equals(status)) {
-                    requirePhotos(conn, ticketId, priorStatus, beforeImagePath, afterImagePath);
+                    requirePhotos(conn, ticketId, priorStatus, status, beforeImagePath, afterImagePath);
                 }
                 MobileComplaintWorkflow.update(conn, ticketId, username, priorStatus, status,
                         remarks, beforeImagePath, afterImagePath);
@@ -223,7 +223,7 @@ public class statusupdate extends HttpServlet {
             afterImagePath = saveNamedImage(req, ticketId, "afterImage", "after");
 
             conn.setAutoCommit(false);
-            requirePhotos(conn, ticketId, priorStatus, beforeImagePath, afterImagePath);
+            requirePhotos(conn, ticketId, priorStatus, status, beforeImagePath, afterImagePath);
             CallableStatement stmt = conn.prepareCall(
                     "call sp_pdo_data_update(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 
@@ -314,12 +314,22 @@ public class statusupdate extends HttpServlet {
         }
     }
 
-    private void requirePhotos(Connection conn, String ticketId, String status,
+    private void requirePhotos(Connection conn, String ticketId, String status, String choice,
             String before, String after) throws Exception {
         JSONObject evidence = evidenceState(conn, ticketId, status, true);
-        if (evidence.getBoolean("photosRequired") && (after.isEmpty()
-                || (before.isEmpty() && evidence.getString("beforePath").isEmpty()))) {
-            throw new IllegalArgumentException("The citizen attached a photo. Both before and after photos are required.");
+        boolean hasBefore = !before.isEmpty() || !evidence.getString("beforePath").isEmpty();
+        boolean hasAfter = !after.isEmpty();
+        if ("Not Applicable".equals(choice)) {
+            if (hasBefore && hasAfter) {
+                throw new IllegalArgumentException(
+                        "Not Applicable allows zero or one proof photo. Remove one selected photo.");
+            }
+            return;
+        }
+        if (!evidence.getBoolean("photosRequired")) return;
+        if (!hasBefore || !hasAfter) {
+            throw new IllegalArgumentException(
+                    "The citizen attached a photo. Both before and after photos are required.");
         }
     }
 

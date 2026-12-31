@@ -53,7 +53,7 @@ final class DashboardOverdue {
             // also exists on rejected tickets and on rework awaiting review.
             String sql = "SELECT t.pdo_ticket_id,t.pdo_current_status,t.pdo_complaint_status, "
                     + "EXISTS (SELECT 1 FROM pdo_citizen_routing_reference r WHERE "
-                    + "r.ticket_id=t.pdo_ticket_id AND r.recipient_role IN ('EO','AEE')), "
+                    + "r.ticket_id=t.pdo_ticket_id AND r.recipient_role IN ('EO','AEE','AD-NREGA','AD-PR')), "
                     + "TIMESTAMPDIFF(HOUR, CASE "
                     + "WHEN t.pdo_current_status = 'PDO_ACCEPTANCE_PENDING' AND t.pdo_accepted_date IS NULL "
                     + "THEN t.pdo_pdo_assigned_date "
@@ -73,11 +73,9 @@ final class DashboardOverdue {
                         JSONArray row = candidates.get(rs.getString(1));
                         if (row == null) continue;
                         String status = rs.getString(2);
-                        if (rs.getBoolean(4)) {
-                            String stage = dashboardStage(status, rs.getString(3), field, row.getString(stageColumn));
-                            row.put(stageColumn, stage);
-                            row.put(statusColumn, field ? stage : status);
-                        }
+                        String stage = dashboardStage(status, rs.getString(3), field, row.getString(stageColumn));
+                        row.put(stageColumn, stage);
+                        row.put(statusColumn, field ? stage : status);
                         if (MobileComplaintWorkflow.NOT_APPLICABLE.equals(status)
                                 || MobileComplaintWorkflow.CLOSED.equals(status)
                                 || MobileComplaintWorkflow.APPROVED.equals(status)

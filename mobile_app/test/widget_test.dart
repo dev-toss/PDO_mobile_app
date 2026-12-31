@@ -5,6 +5,19 @@ import 'package:pdo_crm_mobile/main.dart';
 import 'package:pdo_crm_mobile/screens/officer_login_screen.dart';
 
 void main() {
+  test('officer dashboard routing uses only recognized server roles', () {
+    for (final role in ['CEO', 'EE', 'DS', 'PD', 'CPO']) {
+      expect(AppConfig.officerDashboardUri(role), AppConfig.ceoDashboardUri);
+    }
+    for (final role in ['EO', 'AEE', 'AD-NREGA', 'AD-PR']) {
+      expect(AppConfig.officerDashboardUri(role), AppConfig.eoDashboardUri);
+    }
+    for (final role in ['PDO', 'AE', 'JE']) {
+      expect(AppConfig.officerDashboardUri(role), AppConfig.pdoDashboardUri);
+    }
+    expect(AppConfig.officerDashboardUri('UNKNOWN'), isNull);
+  });
+
   test('CRM pages open directly without adding a username parameter', () {
     final portalUris = [
       AppConfig.citizenPortalUri,
@@ -53,7 +66,10 @@ void main() {
       ),
     );
 
-    final kannadaLink = find.widgetWithText(TextButton, 'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದೀರಾ?');
+    final kannadaLink = find.widgetWithText(
+      TextButton,
+      'ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿದ್ದೀರಾ?',
+    );
     expect(kannadaLink, findsOneWidget);
     expect(tester.widget<TextButton>(kannadaLink).onPressed, isNotNull);
     expect(find.text('Forgot password?'), findsNothing);
@@ -65,21 +81,17 @@ void main() {
     expect(kannadaLink, findsNothing);
   });
 
-  testWidgets('officer role dropdown exposes separate RWS roles', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: OfficerLoginScreen(restoreSession: false)),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'officer login uses account credentials without a role dropdown',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: OfficerLoginScreen(restoreSession: false)),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pumpAndSettle();
-
-    expect(find.text('AE'), findsWidgets);
-    expect(find.text('JE'), findsWidgets);
-    expect(find.text('AEE'), findsWidgets);
-    expect(find.text('EE'), findsWidgets);
-  });
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+      expect(find.text('Mobile number / User ID'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+    },
+  );
 }

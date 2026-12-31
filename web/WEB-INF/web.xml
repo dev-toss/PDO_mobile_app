@@ -38,6 +38,17 @@
     <filter-mapping>
         <filter-name>OfficerAuthFilter</filter-name>
         <url-pattern>/ceo/upload-action</url-pattern>
+        <url-pattern>/statusupdate</url-pattern>
+        <url-pattern>/EoReviewActionServlet</url-pattern>
+        <url-pattern>/CeoUploadActionServlet</url-pattern>
+        <url-pattern>/adminpanel.html</url-pattern>
+        <url-pattern>/villagemaster.html</url-pattern>
+        <url-pattern>/slamaster.html</url-pattern>
+        <url-pattern>/officer-account-master</url-pattern>
+        <url-pattern>/village-master</url-pattern>
+        <url-pattern>/VillageMasterServlet</url-pattern>
+        <url-pattern>/sla-master</url-pattern>
+        <url-pattern>/SlaMasterServlet</url-pattern>
     </filter-mapping>
     <servlet>
         <servlet-name>Api</servlet-name>

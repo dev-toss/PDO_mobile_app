@@ -7,7 +7,7 @@
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="assets/js/mobile-table-cards.js?v=4"></script>
-        <script src="assets/js/officer-dashboard-labels.js?v=4"></script>
+        <script src="assets/js/officer-dashboard-labels.js?v=6"></script>
         <link rel="stylesheet" href="assets/css/gramaphone-theme.css">
         <link rel="stylesheet" href="assets/css/officer-dashboard.css?v=4">
         <link rel="stylesheet" href="assets/css/ticket-history.css?v=3">
@@ -283,7 +283,7 @@
         <script>
             $(function () {
 
-                PdoDashboardLabels.init();
+                var canUploadReport = false;
 
                 var API_URL = "Api";
                 var UPLOAD_URL = "ceo/upload-action";
@@ -377,7 +377,8 @@
                     function updateLabel() {
                         var count = Object.keys(selected).length;
                         if (count === 0) {
-                            $label.text(placeholder);
+                            $label.text(opts.containerId === "#msEo" && PdoDashboardLabels.isNonWaterMonitor()
+                                ? "All reviewers" : placeholder);
                         } else {
                             $label.text(count + " selected");
                         }
@@ -469,8 +470,7 @@
                 }
 
                 function isRwsRow(row) {
-                    return String(row["Issue Category"] || row["Category"] || "")
-                            .toLowerCase().indexOf("rural drinking water") >= 0;
+                    return PdoDashboardLabels.isRws(row);
                 }
 
                 function rwsDesignation(row) {
@@ -541,6 +541,8 @@
                     if (isClosedRow(row) || row["Ticket Stage"] === "Not Applicable") return false;
                     if (bucket === "PDO") return !isRwsRow(row);
                     if (bucket === "EO") {
+                        if (PdoDashboardLabels.isNonWaterMonitor()
+                                && currentStatus(row).toUpperCase() === "EO_REVIEW_PENDING") return true;
                         return !isRwsRow(row) && String(row["Ticket Stage"] || "").toUpperCase() === "EO";
                     }
                     if (bucket === "AE") return isRwsRow(row) && rwsDesignation(row) === "AE";
@@ -576,7 +578,12 @@
                         "RWS AEE Name", "RWS EE Name"].indexOf(column) >= 0;
                 }
 
-                function loadRwsOfficerFilters() {
+                function loadOfficerFilters() {
+                    if (PdoDashboardLabels.isNonWaterMonitor()) {
+                        msEo.setOptions(uniqueFilterItems(allRows.map(reviewerName)));
+                        loadPdoFilter();
+                        return;
+                    }
                     var ae = [], je = [], aee = [];
                     allRows.forEach(function (row) {
                         if (!isRwsRow(row)) return;
@@ -599,7 +606,7 @@
                             var seen = {};
                             resp.result.rows.forEach(function (r) {
                                 var val = r[0];
-                                if (val && !seen[val]) {
+                                if (val && !seen[val] && PdoDashboardLabels.inMonitorScope({category: val})) {
                                     seen[val] = true;
                                     $sel.append($("<option></option>").val(val).text(val));
                                 }
@@ -609,7 +616,16 @@
                 }
 
 
+                function reviewerName(row) {
+                    return rowValue(row, ["EO Assigned", "EO Officer", "pdo_eo_assigned"]);
+                }
+
+                function pdoName(row) {
+                    return rowValue(row, ["PDO Assigned", "PDO Officer", "pdo_pdo_assigned"]);
+                }
+
                 function loadEoFilter() {
+                    if (PdoDashboardLabels.isRwsRole() || PdoDashboardLabels.isNonWaterMonitor()) return;
                     callProcedure("sp_fetchDropDownsCascade", ["PDOEXEC", "", "", "", ""]).done(function (resp) {
                         var items = [];
                         var seen = {};
@@ -627,6 +643,15 @@
                 }
 
                 function loadPdoFilter() {
+                    if (PdoDashboardLabels.isRwsRole()) return;
+                    if (PdoDashboardLabels.isNonWaterMonitor()) {
+                        var reviewers = msEo.getSelected();
+                        var assigned = allRows.filter(function (row) {
+                            return !reviewers.length || reviewers.includes(reviewerName(row));
+                        });
+                        msPdo.setOptions(uniqueFilterItems(assigned.map(pdoName)));
+                        return;
+                    }
                     var eoCsv = msEo.getSelected().join(",");
                     callProcedure("sp_fetchDropDownsCascade", ["PDOOFFICER", "", "", "", eoCsv]).done(function (resp) {
                         var items = [];
@@ -654,8 +679,10 @@
                     var ticketId = mobile ? "" : search;
 
                     var category = $("#fCategory").val();
-                    var eoList = msEo.getSelected().join(",");
-                    var pdoList = msPdo.getSelected().join(",");
+                    // District monitors select from the assignments in their scoped results.
+                    var localOfficers = PdoDashboardLabels.isNonWaterMonitor();
+                    var eoList = localOfficers ? "" : msEo.getSelected().join(",");
+                    var pdoList = localOfficers ? "" : msPdo.getSelected().join(",");
 
                     callProcedure("sp_data_ceo_rtm", [
                         startDate, endDate, mobile, ticketId, SOURCE, USERNAME, "",
@@ -671,13 +698,12 @@
                                             obj[colName] = r[i];
                                         });
                                         return obj;
-                                    });
-                                    loadRwsOfficerFilters();
+                                    }).filter(PdoDashboardLabels.inMonitorScope);
                                 } else {
                                     columns = [];
                                     allRows = [];
-                                    loadRwsOfficerFilters();
                                 }
+                                loadOfficerFilters();
                                 applyDisplayFilter();
                             })
                             .fail(function () {
@@ -697,10 +723,16 @@
                 }
 
                 function applyDisplayFilter() {
+                    var selectedReviewers = msEo.getSelected();
+                    var selectedPdos = msPdo.getSelected();
                     var selectedAe = msAe.getSelected();
                     var selectedJe = msJe.getSelected();
                     var selectedAee = msAee.getSelected();
                     var scopedRows = allRows.filter(function (r) {
+                        if (PdoDashboardLabels.isNonWaterMonitor()) {
+                            return (!selectedReviewers.length || selectedReviewers.includes(reviewerName(r)))
+                                && (!selectedPdos.length || selectedPdos.includes(pdoName(r)));
+                        }
                         if (!selectedAe.length && !selectedJe.length && !selectedAee.length) return true;
                         if (!isRwsRow(r)) return false;
                         return (!selectedAe.length || (rwsDesignation(r) === "AE" && selectedAe.includes(rwsOfficerName(r))))
@@ -774,7 +806,7 @@
                     var raw = String(val == null ? "" : val);
                     var v = PdoDashboardLabels.stage(row, raw);
                     if (["PDO", "EO", "AE", "JE", "AEE", "Escalated"].indexOf(activeStage) >= 0) {
-                        v = activeStage;
+                        v = PdoDashboardLabels.stage(row, activeStage);
                     } else if (PdoDashboardLabels.isRws(row)) {
                         if (isClosedRow(row)) {
                             var finalStatus = currentStatus(row).toUpperCase();
@@ -1070,7 +1102,7 @@
                 function openTicketMenu(anchorEl, row) {
                     menuRow = row;
                     var isRejected = String(row["Ticket Stage"] || "").toLowerCase().indexOf("escalat") >= 0;
-                    $("#menuUploadReport").toggle(isRejected);
+                    $("#menuUploadReport").toggle(canUploadReport && isRejected);
 
                     var isClosedByCeo = String(row["Ticket Stage"]) === "CEO Closed";
                     $("#menuViewReport").toggle(isClosedByCeo);
@@ -1090,6 +1122,7 @@
                 });
 
                 $("#menuUploadReport").on("click", function () {
+                    if (!canUploadReport) return;
                     var r = menuRow;
                     closeTicketMenu();
                     if (r) {
@@ -1181,6 +1214,7 @@
                 }
 
                 $("#btnSubmitReport").on("click", function () {
+                    if (!canUploadReport) return;
                     if (!currentTicketId) {
                         alert("no ticket id found !");
                         return;
@@ -1220,10 +1254,14 @@
                 });
 
                 $("#totalCard").attr("aria-pressed", "true");
-                loadCategoryFilter();
-                loadEoFilter();
-                loadPdoFilter();
-                fetchData();
+                PdoDashboardLabels.init().then(function (role) {
+                    // The empty role is the existing unauthenticated browser compatibility path.
+                    canUploadReport = role === "CEO" || role === "";
+                    loadCategoryFilter();
+                    loadEoFilter();
+                    loadPdoFilter();
+                    fetchData();
+                });
 
             });
         </script>

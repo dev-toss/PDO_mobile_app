@@ -126,7 +126,8 @@ public class OfficerAccountMasterServlet extends HttpServlet {
             authorize(request);
             JSONObject body = new JSONObject(readBody(request));
             String action = body.optString("action", "");
-            if ("save".equals(action)) save(body);
+            if ("create".equals(action)) save(body, true);
+            else if ("save".equals(action)) save(body, false);
             else if ("update".equals(action)) update(body);
             else if ("reset".equals(action)) reset(body);
             else if ("toggle".equals(action)) toggle(body);
@@ -138,27 +139,37 @@ public class OfficerAccountMasterServlet extends HttpServlet {
         }
     }
 
-    private void save(JSONObject body) throws Exception {
+    private void save(JSONObject body, boolean createOnly) throws Exception {
         String mobile = body.optString("mobileNumber", "").trim();
         String name = body.optString("officerName", "").trim();
         String role = body.optString("roleName", "").trim().toUpperCase();
         String password = body.optString("password", "");
+        if (createOnly && (password.isEmpty() || password.length() > 200)) {
+            throw new IllegalArgumentException("Enter a password of up to 200 characters");
+        }
         if (password.isEmpty()) password = "Test@123";
         int roleCode = roleCode(role);
-        if (!mobile.matches("[0-9]{10}") || name.isEmpty() || roleCode == 0) {
+        if (!mobile.matches("[0-9]{10}") || name.isEmpty() || name.length() > 200 || roleCode == 0) {
             throw new IllegalArgumentException("Mobile, name, and role are required");
         }
+        String insert = "INSERT INTO officer_account_master "
+                + "(mobile_number, officer_name, role_code, role_name, password_ciphertext, status) ";
+        String values = createOnly
+                ? "SELECT ?,?,?,?,?,'A' FROM (SELECT 1 AS seed) s "
+                    + "LEFT JOIN officer_account_master existing ON existing.mobile_number=? WHERE existing.id IS NULL"
+                : "VALUES (?,?,?,?,?,'A') ON DUPLICATE KEY UPDATE officer_name=VALUES(officer_name), "
+                    + "password_ciphertext=VALUES(password_ciphertext), status='A', updated_at=NOW()";
         try (Connection connection = Config.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "INSERT INTO officer_account_master (mobile_number, officer_name, role_code, role_name, password_ciphertext, status) "
-                     + "VALUES (?,?,?,?,?,'A') ON DUPLICATE KEY UPDATE officer_name=VALUES(officer_name), "
-                     + "password_ciphertext=VALUES(password_ciphertext), status='A', updated_at=NOW()")) {
+             PreparedStatement statement = connection.prepareStatement(insert + values)) {
             statement.setString(1, mobile);
             statement.setString(2, name);
             statement.setInt(3, roleCode);
             statement.setString(4, role);
             statement.setString(5, OfficerCrypto.encrypt(password));
-            statement.executeUpdate();
+            if (createOnly) statement.setString(6, mobile);
+            if (statement.executeUpdate() == 0 && createOnly) {
+                throw new IllegalArgumentException("This mobile number already has an officer account.");
+            }
         }
     }
 

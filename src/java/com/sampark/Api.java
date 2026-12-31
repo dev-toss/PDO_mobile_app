@@ -7,6 +7,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
@@ -19,6 +22,12 @@ import org.json.JSONObject;
 public class Api extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
+    // The full detail procedure also returns internal account and token fields.
+    private static final Set<String> MONITOR_DETAIL_FIELDS = new HashSet<>(Arrays.asList(
+            "pdo_ticket_id", "pdo_caller_number", "issue_category", "pdo_taluka",
+            "pdo_gram_panchayat", "pdo_current_status", "pdo_created_by", "pdo_complaint_remarks",
+            "pdo_pdo_remark", "pdo_file_paths", "pdo_before_image_path", "pdo_after_image_path",
+            "pdo_before_image_path_2", "pdo_after_image_path_2", "pdo_ceo_file_path"));
 
     public JSONObject getDynamicProcedureData(HttpServletRequest request, JSONObject recvRequest) {
         JSONObject json = new JSONObject();
@@ -29,8 +38,14 @@ public class Api extends HttpServlet {
             JSONArray params = recvRequest.getJSONArray("procedure_param");
             String procedureName = recvRequest.getString("procedure_name");
             String role = OfficerAuthServlet.sessionRole(request);
+            boolean monitor = OfficerRoles.isMonitor(role);
+            boolean categoryScoped = monitor || "AEE".equalsIgnoreCase(role);
             if (role != null && !OfficerAuthFilter.procedureAllowed(role, procedureName)) {
                 return new JSONObject().put("success", false).put("result", "Not authorized for this operation");
+            }
+            if (monitor && "sp_fetchdropdowns".equalsIgnoreCase(procedureName)
+                    && !"category".equalsIgnoreCase(params.optString(0, ""))) {
+                return new JSONObject().put("success", false).put("result", "Only category lookup is available");
             }
             if (role != null) {
                 String identity = OfficerAuthServlet.dashboardIdentity(request);
@@ -50,15 +65,22 @@ public class Api extends HttpServlet {
             String paramString = paramBuilder.toString();
 
             String sql = "call " + procedureName + "(" + paramString + ")";
-            conn = Config.getConnection(); 
-            if (("EE".equalsIgnoreCase(role) || "AEE".equalsIgnoreCase(role))
-                    && "sp_ticket_history".equalsIgnoreCase(procedureName)) {
-                String ticketId = params.length() == 0 ? "" : params.optString(0, "");
-                if (!isRwsTicket(conn, ticketId)) {
+            boolean detail = monitor && "sp_data_ceo_fetch".equalsIgnoreCase(procedureName);
+            if (detail) {
+                // The dashboard supplies the ticket in the second slot, with no other filters.
+                if (params.length() != 3) return new JSONObject().put("success", false)
+                        .put("result", "Invalid ticket detail request");
+                params.put(0, "");
+                params.put(2, "");
+            }
+            conn = Config.getConnection();
+            if (detail || (categoryScoped && "sp_ticket_history".equalsIgnoreCase(procedureName))) {
+                String ticketId = params.optString(detail ? 1 : 0, "");
+                if (!MobileComplaintWorkflow.canViewScopedTicket(conn, role, ticketId)) {
                     conn.close();
                     conn = null;
                     return new JSONObject().put("success", false)
-                            .put("result", "This role is restricted to Rural Drinking Water complaints");
+                            .put("result", "This ticket is outside your permitted categories");
                 }
             }
             PreparedStatement stmt = conn.prepareCall(sql);
@@ -72,15 +94,18 @@ public class Api extends HttpServlet {
             ResultSet rs = stmt.executeQuery();
             ResultSetMetaData rsmd = rs.getMetaData();
             JSONArray colArray = new JSONArray();
-
+            int[] selectedColumns = new int[rsmd.getColumnCount()];
             for (int i = 1; i <= rsmd.getColumnCount(); ++i) {
+                if (detail && !MONITOR_DETAIL_FIELDS.contains(rsmd.getColumnLabel(i))) continue;
+                selectedColumns[colArray.length()] = i;
                 colArray.put(rsmd.getColumnLabel(i));
             }
 
             while (rs.next()) {
+                if (detail && !params.getString(1).equals(rs.getString("pdo_ticket_id"))) continue;
                 JSONArray colDataArray = new JSONArray();
-                for (int i = 1; i <= rsmd.getColumnCount(); ++i) {
-                    String colData = rs.getString(i);
+                for (int i = 0; i < colArray.length(); ++i) {
+                    String colData = rs.getString(selectedColumns[i]);
                     colDataArray.put(colData == null ? "" : colData);
                 }
                 list.put(colDataArray);
@@ -89,25 +114,27 @@ public class Api extends HttpServlet {
             rs.close();
             stmt.close();
 
-            if (isCeoDataProcedure(procedureName)) {
-                enrichRwsOfficerFields(conn, colArray, list);
-            }
-
-            if ("EE".equalsIgnoreCase(role) || "AEE".equalsIgnoreCase(role)) {
+            if (categoryScoped) {
                 if (isCeoDataProcedure(procedureName) || isEoDataProcedure(procedureName)) {
-                    list = onlyRwsRows(list, colArray);
+                    list = scopedRows(role, list, categoryIndex(colArray));
                 } else if ("sp_fetchdropdowns".equalsIgnoreCase(procedureName)
                         && params.length() > 0
                         && "category".equalsIgnoreCase(params.optString(0, ""))) {
-                    list = onlyRwsFirstColumnRows(list);
+                    list = scopedRows(role, list, 0);
                 }
+            }
+
+            if (isCeoDataProcedure(procedureName) && !OfficerRoles.isNonWaterMonitor(role)) {
+                enrichRwsOfficerFields(conn, colArray, list);
             }
 
             if ("sp_data_pdo_rtm".equalsIgnoreCase(procedureName)
                     || "sp_data_eo_rtm".equalsIgnoreCase(procedureName)
                     || "sp_data_ceo_rtm".equalsIgnoreCase(procedureName)) {
                 boolean includeReviewOverdue = "AEE".equalsIgnoreCase(role)
-                        || "EE".equalsIgnoreCase(role) || "CEO".equalsIgnoreCase(role);
+                        || "AD-NREGA".equalsIgnoreCase(role)
+                        || "AD-PR".equalsIgnoreCase(role)
+                        || monitor || "CEO".equalsIgnoreCase(role);
                 DashboardOverdue.applyWorkflow(conn, colArray, list, procedureName, includeReviewOverdue);
             }
 
@@ -198,58 +225,35 @@ public class Api extends HttpServlet {
         return columns.length() - 1;
     }
 
-    private static JSONArray onlyRwsRows(JSONArray rows, JSONArray columns) {
-        int categoryIndex = -1;
+    private static int categoryIndex(JSONArray columns) {
         for (int index = 0; index < columns.length(); index++) {
             String label = columns.optString(index, "");
             if ("Issue Category".equalsIgnoreCase(label)
+                    || "issue_category".equalsIgnoreCase(label)
                     || "Category".equalsIgnoreCase(label)
                     || "Complaint Category".equalsIgnoreCase(label)
                     || "pdo_issue_category".equalsIgnoreCase(label)) {
-                categoryIndex = index;
-                break;
+                return index;
             }
         }
+        return -1;
+    }
 
+    private static JSONArray scopedRows(String role, JSONArray rows, int categoryIndex) {
         JSONArray filtered = new JSONArray();
         if (categoryIndex < 0) {
-            Config.log("EE RWS restriction failed closed because result has no category column");
+            Config.log("Category restriction failed closed because result has no category column");
             return filtered;
         }
         for (int index = 0; index < rows.length(); index++) {
             JSONArray row = rows.optJSONArray(index);
             if (row == null || categoryIndex >= row.length()) continue;
             String category = row.optString(categoryIndex, "");
-            if (category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water")) {
+            if (MobileComplaintWorkflow.canViewScopedCategory(role, category)) {
                 filtered.put(row);
             }
         }
         return filtered;
-    }
-
-    private static JSONArray onlyRwsFirstColumnRows(JSONArray rows) {
-        JSONArray filtered = new JSONArray();
-        for (int index = 0; index < rows.length(); index++) {
-            JSONArray row = rows.optJSONArray(index);
-            if (row == null || row.length() == 0) continue;
-            String category = row.optString(0, "");
-            if (category.toLowerCase(java.util.Locale.ROOT).contains("rural drinking water")) {
-                filtered.put(row);
-            }
-        }
-        return filtered;
-    }
-
-    private static boolean isRwsTicket(Connection conn, String ticketId) throws Exception {
-        if (ticketId == null || ticketId.trim().isEmpty()) return false;
-        try (PreparedStatement statement = conn.prepareStatement(
-                "SELECT COUNT(*) FROM pdo_crm_data WHERE pdo_ticket_id = ? "
-                + "AND LOWER(TRIM(issue_category)) LIKE '%rural drinking water%'")) {
-            statement.setString(1, ticketId.trim());
-            try (ResultSet rows = statement.executeQuery()) {
-                return rows.next() && rows.getInt(1) > 0;
-            }
-        }
     }
 
     private static int identityParameterIndex(String procedureName) {

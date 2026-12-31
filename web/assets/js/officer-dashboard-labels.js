@@ -2,6 +2,7 @@
     "use strict";
 
     var RWS_CATEGORY = "rural drinking water";
+    var nonWaterMonitors = ["DS", "PD", "CPO"];
     var role = "";
 
     function normalized(value) {
@@ -15,12 +16,18 @@
 
     function categoryOf(row) {
         if (!row) return "";
-        return row["Issue Category"] || row["Category"] || row.pdo_issue_category
+        return row["Issue Category"] || row["Category"] || row.issue_category || row.pdo_issue_category
                 || row.category || row["Complaint Category"] || "";
     }
 
     function isRws(row) {
         return normalized(categoryOf(row)).indexOf(RWS_CATEGORY) >= 0;
+    }
+
+    function inMonitorScope(row) {
+        if (role === "EE") return isRws(row);
+        if (nonWaterMonitors.includes(role)) return !!normalized(categoryOf(row)) && !isRws(row);
+        return true;
     }
 
     function workOfficerLabel(overrideRole) {
@@ -36,6 +43,12 @@
             case "PDO_IN_PROCESS": return "In Process";
             case "NOT_APPLICABLE": return "Not Applicable";
             case "CLOSED_BY_PDO": return "Resolved";
+        }
+        if (nonWaterMonitors.includes(role)) {
+            if (current === "EO_REVIEW_PENDING") return "Review pending";
+            if (current === "PDO_REWORK_PENDING") return "PDO rework pending";
+            if (current === "APPROVED_AND_CLOSED") return "Approved and closed";
+            if (current === "EO") return "EO / AD";
         }
         if (!isRws(row)) return current;
         var workOfficer = workOfficerLabel(overrideRole);
@@ -72,6 +85,7 @@
     }
 
     function columnLabel(column, rows, overrideRole) {
+        if (nonWaterMonitors.includes(role)) return column.replace(/^EO /, "Reviewer ");
         var useRwsLabels = isRwsRole(overrideRole) || isRwsRole(role)
                 || (rows && rows.length && rows.every(isRws));
         if (!useRwsLabels) return column;
@@ -138,15 +152,31 @@
             if (escalated) escalated.textContent = "Returned to AE/JE — read only";
             setFieldLabel("#mEoRemarks", "AEE Remarks");
             setFieldLabel("#mPdoRemarks", "AE/JE Remarks");
-        } else if (current === "EE") {
+        } else if (current === "AD-NREGA" || current === "AD-PR") {
+            var reviewerTitle = document.querySelector(".page-title");
+            if (reviewerTitle) reviewerTitle.textContent = current + " Review Dashboard";
+            setLabel(".stat-card.assigned .stat-label", "Assigned");
+            setLabel(".stat-card.approved .stat-label", "Approved and closed");
+            setLabel(".stat-card.rejected .stat-label", "Returned for rework");
+            setFieldLabel("#mEoRemarks", current + " Remarks");
+            setFieldLabel("#mPdoRemarks", "PDO Remarks");
+        } else if (current === "EE" || nonWaterMonitors.includes(current)) {
             var monitorTitle = document.querySelector(".page-title");
-            if (monitorTitle) monitorTitle.textContent = "EE Monitoring Dashboard";
-            setLabel(".stat-card.pdo .stat-label", "AE/JE");
-            setLabel(".stat-card.eo .stat-label", "AEE");
-            setLabel(".stat-card.closed-ceo .stat-label", "Approved and closed");
-            setLabel(".stat-card.rejected .stat-label", "Returned by AEE");
-            setFieldLabel("#mEoRemarks", "AEE Remarks");
-            setFieldLabel("#mCeoRemarks", "EE Remarks");
+            if (monitorTitle) monitorTitle.textContent = current + " Monitoring Dashboard";
+            var hiddenStages = current === "EE" ? ["PDO", "EO"] : ["AE", "JE", "AEE"];
+            hiddenStages.forEach(function (stage) {
+                hide('.stat-card[data-stage="' + stage + '"]');
+                var select = document.getElementById("ms" + stage[0] + stage.slice(1).toLowerCase());
+                if (select) select.closest(".field").style.display = "none";
+            });
+            if (current === "EE") {
+                setFieldLabel("#mEoRemarks", "AEE Remarks");
+                setFieldLabel("#mCeoRemarks", "EE Remarks");
+            } else {
+                setLabel('.stat-card[data-stage="EO"] .stat-label', "EO / AD");
+                setLabel('label[for="msEoBtn"]', "Reviewer (EO / AD)");
+                setLabel("#msEoLabel", "All reviewers");
+            }
             hide("#menuUploadReport");
             hide("#btnSubmitReport");
         }
@@ -155,22 +185,24 @@
     function init() {
         return fetch("officer-auth", {cache: "no-store"})
                 .then(function (response) {
-                    return response.ok ? response.json() : {authenticated: false};
+                    return response.ok ? response.json() : null;
                 })
                 .then(function (state) {
                     role = state && state.authenticated ? String(state.role || "").toUpperCase() : "";
                     applyStaticLabels(role);
-                    return role;
+                    return state ? role : null;
                 })
                 .catch(function () {
                     role = "";
-                    return role;
+                    return null;
                 });
     }
 
     global.PdoDashboardLabels = {
         init: init,
         isRws: isRws,
+        isNonWaterMonitor: function () { return nonWaterMonitors.includes(role); },
+        inMonitorScope: inMonitorScope,
         isRwsRole: function () { return isRwsRole(role); },
         reviewOfficerLabel: function () { return role === "AEE" ? "AEE" : "EO"; },
         stage: stage,
